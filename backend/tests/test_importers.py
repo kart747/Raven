@@ -174,7 +174,8 @@ paths = ["/api/v1/parties", "/api/v1/parties/scoreboard", "/api/v1/donations", "
          "/api/v1/questions/stats", "/api/v1/questions/ministries", "/api/v1/bonds/flows", "/api/v1/seats/lok-sabha-2024", "/api/v1/asset-growth",
          "/api/v1/search?q=ab", "/api/v1/insights", "/api/v1/data-quality", "/api/v1/brief/latest", "/api/v1/sources",
          "/api/v1/live", "/api/v1/live/sources", "/api/v1/live/trending", "/api/v1/live/states",
-         "/api/v1/live/rss", "/api/v1/live/rss?kind=party&ref=BJP", "/api/v1/rajya-sabha"]
+         "/api/v1/live/rss", "/api/v1/live/rss?kind=party&ref=BJP", "/api/v1/rajya-sabha",
+         "/api/v1/live/entity?kind=mla&ref=1", "/api/v1/live?kind=mla&ref=1"]
 with TestClient(app) as client:
     bad = [(p, client.get(p).status_code) for p in paths]
     bad = [b for b in bad if b[1] != 200]
@@ -595,3 +596,28 @@ def test_rss_fetch_sends_conditional_headers_and_parses(monkeypatch):
     status, items, etag, _ = poller.fetch(BY_KEY["thehindu-national"], etag="e1")
     assert status == "ok" and [i["url"] for i in items] == ["https://x.in/a"] and etag == "e2"
     assert sent["If-None-Match"] == "e1" and sent["User-Agent"].startswith("Raven")
+
+
+def test_opinion_is_labelled_only_from_the_publishers_own_section_or_label():
+    from app.live.poller import genre
+    from app.live.sources import BY_KEY
+    news = BY_KEY["thehindu-national"]
+    assert genre(news, "https://www.thehindu.com/opinion/lead/the-bill-x/article1.ece", "The bill") == "opinion"
+    assert genre(news, "https://indianexpress.com/article/opinion/columns/a-b/", "A B") == "opinion"
+    assert genre(news, "https://blogs.timesofindia.indiatimes.com/x/y/", "Y") == "opinion"
+    assert genre(news, "https://www.ndtv.com/x/y-123", "Why the bill fails | Opinion") == "opinion"
+    assert genre(news, "https://x.in/india/y", "Opinion: The bill fails") == "opinion"
+    # What a headline says is never used: a strongly worded news headline stays reporting
+    assert genre(news, "https://www.thehindu.com/news/national/x/article2.ece", "Opposition slams government over bill") is None
+    assert genre(news, "https://x.in/news/reviews-of-the-bill", "Reviews of the bill") is None
+    assert genre(BY_KEY["hindu-opinion"], "https://www.thehindu.com/news/x", "X") == "opinion"
+    assert genre(BY_KEY["organiser"], "https://organiser.org/2026/10/x", "X") == "party"
+
+
+def test_sitting_mlas_are_tagged_and_share_the_unique_name_rule():
+    from app.live.tagger import Tagger
+    t = Tagger(mps=[(1, "Rahul Gandhi")], mlas=[(50, "Revanth Reddy Anumula"), (51, "Rahul Gandhi"), (52, "Sunil Kumar"), (53, "Sunil Kumar")])
+    tags = lambda s: {(k, r) for k, r, _ in t.tag(s)}  # noqa: E731
+    assert tags("Revanth Reddy Anumula reviews flood relief") == {("mla", "50")}
+    assert tags("Rahul Gandhi in Wayanad") == {("mp", "1")}   # shared with an MLA (often the same person): the MP keeps it
+    assert tags("Sunil Kumar resigns") == set()

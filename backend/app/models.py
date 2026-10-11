@@ -328,6 +328,9 @@ class LiveItem(Base):
     date_only = Column(Boolean, nullable=True)        # True when the feed gave a date but no time (e.g. SEBI)
     category = Column(String, nullable=False, index=True)
     language = Column(String, nullable=True)
+    # None = reporting; "opinion" = an opinion section or column (by the publisher's own section or label);
+    # "party" = a publication run by or tied to a party. Neither counts towards Top stories or trending.
+    genre = Column(String, nullable=True, index=True)
 
 
 class LiveMention(Base):

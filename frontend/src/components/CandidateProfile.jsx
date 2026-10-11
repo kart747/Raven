@@ -2,6 +2,7 @@ import { ExternalLink, X } from 'lucide-react';
 import { formatCrore } from '../lib/format';
 import { useCandidateProfile } from '../lib/queries';
 import Spinner from './ui/Spinner';
+import InTheNews from './live/InTheNews';
 
 const pctChange = (a, b) => (b ? `${a >= b ? '+' : ''}${Math.round((100 * (a - b)) / b)}%` : 'n/a');
 
@@ -63,6 +64,8 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
                   ) : <p className="text-slate-500">Only published for members who stood again after winning the previous election.</p>}
                 </div>
               </div>
+
+              {c.house === 'Vidhan Sabha' && c.is_winner && <InTheNews kind="mla" refId={c.id} />}
 
               {c.seat_field.length > 1 && (
                 <div>

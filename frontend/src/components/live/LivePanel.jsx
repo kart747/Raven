@@ -6,18 +6,20 @@ import { useLive, useLiveSources, useLiveTrending } from '../../lib/queries';
 import { itemTime, timeAgo } from '../../lib/time';
 import Spinner from '../ui/Spinner';
 import EmbedButton from '../ui/EmbedButton';
+import GenreBadge, { headlineClass } from './Genre';
 import MentionChips from './MentionChips';
 import TopStories from './TopStories';
 
 const CATEGORIES = [
   ['', 'All'], ['government', 'Government'], ['politics', 'Politics'], ['national', 'National'], ['states', 'States'],
   ['courts', 'Courts'], ['factcheck', 'Fact-checks'], ['languages', 'Indian languages'], ['global', 'Global (GDELT)'],
+  ['opinion', 'Opinion'], ['party', 'Party publications'],
 ];
 const LANGUAGES = [
   ['', 'All'], ['hi', 'हिन्दी'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી'], ['pa', 'ਪੰਜਾਬੀ'], ['bn', 'বাংলা'],
   ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'],
 ];
-const KIND_LABEL = { mp: 'Lok Sabha MPs', rs: 'Rajya Sabha members', party: 'Parties', purchaser: 'Bond purchasers', state: 'States' };
+const KIND_LABEL = { mp: 'Lok Sabha MPs', rs: 'Rajya Sabha members', mla: 'MLAs', party: 'Parties', purchaser: 'Bond purchasers', state: 'States' };
 
 /** Headlines from public feeds as they arrive, linked to Raven's people, parties, companies and states. */
 export default function LivePanel({ onOpenEntity, compact = false }) {
@@ -81,7 +83,9 @@ export default function LivePanel({ onOpenEntity, compact = false }) {
             </h2>
             <p className="text-[11px] text-slate-400 max-w-2xl">
               Headlines and links from publishers' own feeds and open APIs; read the story on the publisher's site. Tags are
-              exact name matches in the headline and can include different people with the same name.
+              exact name matches in the headline and can include different people with the same name. Opinion pieces
+              and party publications are in grey and are not counted in Top stories or trending, so a view repeated
+              by many columnists does not make a story bigger.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -155,10 +159,11 @@ export default function LivePanel({ onOpenEntity, compact = false }) {
                       <span className="text-slate-400 font-semibold">{i.source}</span>
                       <span>·</span>
                       <span title={itemTime(i).title}>{itemTime(i).text}</span>
+                      <GenreBadge genre={i.genre} />
                       {freshIds.has(i.id) && <span className="text-emerald-400 font-bold">NEW</span>}
                     </div>
                     <a href={i.url} target="_blank" rel="noopener noreferrer"
-                      className="text-[13px] text-slate-100 hover:text-cyan-300 leading-snug inline-flex gap-1" lang={i.language}>
+                      className={`text-[13px] ${headlineClass(i)} hover:text-cyan-300 leading-snug inline-flex gap-1`} lang={i.language}>
                       {i.title} <ExternalLink className="w-3 h-3 mt-1 flex-shrink-0 opacity-40" />
                     </a>
                     <MentionChips mentions={i.mentions} onOpen={onOpenEntity} />
@@ -174,7 +179,7 @@ export default function LivePanel({ onOpenEntity, compact = false }) {
           <div className="glass-panel rounded-2xl p-5 border border-slate-900">
             <h3 className="text-sm font-bold text-white">Named most in the last 24 hours</h3>
             <p className="text-[10px] text-slate-500 mb-3">
-              {trending ? `${trending.headlines.toLocaleString('en-IN')} headlines. ` : ''}Being named is not an indication of anything else.
+              {trending ? `${trending.headlines.toLocaleString('en-IN')} news headlines; opinion not counted. ` : ''}Being named is not an indication of anything else.
             </p>
             {trending && Object.entries(trending.trending).map(([kind, rows]) => rows.length > 0 && (
               <div key={kind} className="mb-3">

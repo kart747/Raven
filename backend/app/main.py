@@ -107,9 +107,9 @@ async def lifespan(app: FastAPI):
         # Live feeds: checked every 2 minutes; each source is only fetched when its own interval has passed
         scheduler.add_job(_poll_live, "interval", minutes=2, id="live_poll_job", max_instances=1, coalesce=True)
         if os.getenv("LIVE_PEOPLE_ENABLED", "1") == "1":
-            # One MP or Rajya Sabha member searched on GDELT per run (~800 members, each about once a day)
+            # One member searched on GDELT per run: MPs and Rajya Sabha members daily, then MLAs weekly
             scheduler.add_job(_search_next_member, "interval",
-                              minutes=float(os.getenv("LIVE_PEOPLE_INTERVAL_MINUTES", "2")),
+                              minutes=float(os.getenv("LIVE_PEOPLE_INTERVAL_MINUTES", "1")),
                               id="live_people_job", max_instances=1, coalesce=True)
     if os.getenv("ENABLE_SCHEDULED_INGEST") == "1":
         scheduler.add_job(_refresh_legislative, "interval", days=7, id="legislative_refresh_job")
@@ -1343,7 +1343,7 @@ def _live_dicts(db, items):
         "id": i.id, "title": i.title, "url": i.url, "source_key": i.source_key, "source": names.get(i.source_key, i.source_key),
         "category": i.category, "language": i.language,
         "published_at": i.published_at.isoformat() + "Z", "time_estimated": bool(i.time_estimated),
-        "date_only": bool(i.date_only), "mentions": mentions.get(i.id, []),
+        "date_only": bool(i.date_only), "genre": i.genre, "mentions": mentions.get(i.id, []),
     } for i in items]
 
 
@@ -1368,7 +1368,7 @@ def _live_query(db, category=None, source=None, kind=None, ref=None, q=None, lan
 @app.get("/api/v1/live")
 def read_live(
     category: Optional[str] = Query(None), source: Optional[str] = Query(None),
-    kind: Optional[str] = Query(None, pattern="^(mp|rs|party|purchaser|state)$"), ref: Optional[str] = Query(None),
+    kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|party|purchaser|state)$"), ref: Optional[str] = Query(None),
     q: Optional[str] = Query(None, max_length=100), language: Optional[str] = Query(None, max_length=5),
     before_id: Optional[int] = Query(None), limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -1390,7 +1390,7 @@ def read_live(
 def read_live_rss(
     request: Request,
     category: Optional[str] = Query(None), source: Optional[str] = Query(None),
-    kind: Optional[str] = Query(None, pattern="^(mp|rs|party|purchaser|state)$"), ref: Optional[str] = Query(None),
+    kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|party|purchaser|state)$"), ref: Optional[str] = Query(None),
     q: Optional[str] = Query(None, max_length=100), language: Optional[str] = Query(None, max_length=5),
     db: Session = Depends(get_db),
 ):
@@ -1441,7 +1441,8 @@ def read_live_stories(hours: int = Query(12, ge=1, le=72), limit: int = Query(20
     key = (hours, language, db.query(func.max(L.id)).scalar() or 0)   # recomputed only when new headlines arrive
     if key not in _stories_cache:
         query = db.query(L.id, L.title, L.language, L.published_at, L.source_key)\
-            .filter(L.published_at >= datetime.datetime.utcnow() - datetime.timedelta(hours=hours))
+            .filter(L.published_at >= datetime.datetime.utcnow() - datetime.timedelta(hours=hours),
+                    L.genre.is_(None))   # reporting only: opinion and party publications don't make a story bigger
         if language:
             query = query.filter(L.language == language)
         rows = [r._asdict() for r in query]
@@ -1490,11 +1491,12 @@ def read_live_states(hours: int = Query(24, ge=1, le=24 * 14), db: Session = Dep
 
 
 @app.post("/api/v1/live/member-news")
-async def refresh_member_news(kind: str = Query(..., pattern="^(mp|rs)$"), ref: int = Query(...),
+async def refresh_member_news(kind: str = Query(..., pattern="^(mp|rs|mla)$"), ref: int = Query(...),
                               db: Session = Depends(get_db)):
-    """Search GDELT now for headlines naming this MP or Rajya Sabha member (at most once an hour per member)."""
-    model = models.MPActivity if kind == "mp" else models.RajyaSabhaMember
-    if db.get(model, ref) is None:
+    """Search GDELT now for headlines naming this MP, Rajya Sabha member or MLA (at most once an hour per member)."""
+    model = {"mp": models.MPActivity, "rs": models.RajyaSabhaMember, "mla": models.Candidate}[kind]
+    member = db.get(model, ref)
+    if member is None or (kind == "mla" and not (member.house == "Vidhan Sabha" and member.is_winner)):
         raise HTTPException(status_code=404, detail="Member not found")
     from .live.people import refresh_one
     return await asyncio.to_thread(refresh_one, kind, str(ref))
@@ -1522,15 +1524,48 @@ def read_live_trending(hours: int = Query(24, ge=1, le=24 * 14), per_kind: int =
     since = datetime.datetime.utcnow() - datetime.timedelta(hours=hours)
     M, L = models.LiveMention, models.LiveItem
     n = func.count(func.distinct(M.item_id))
-    rows = db.query(M.kind, M.ref, M.label, n).join(L, L.id == M.item_id).filter(L.published_at >= since)\
+    rows = db.query(M.kind, M.ref, M.label, n).join(L, L.id == M.item_id).filter(L.published_at >= since, L.genre.is_(None))\
         .group_by(M.kind, M.ref, M.label).order_by(desc(n)).all()
-    out = {"mp": [], "rs": [], "party": [], "purchaser": [], "state": []}
+    out = {"mp": [], "rs": [], "mla": [], "party": [], "purchaser": [], "state": []}
     for kind, ref, label, count in rows:
         if len(out[kind]) < per_kind:
             out[kind].append({"ref": ref, "label": label, "headlines": count})
-    total = db.query(func.count(L.id)).filter(L.published_at >= since).scalar()
+    total = db.query(func.count(L.id)).filter(L.published_at >= since, L.genre.is_(None)).scalar()
     return {"hours": hours, "headlines": total, "trending": out,
-            "note": "Counts of headlines that name the entity exactly. Being named is not an indication of anything else."}
+            "note": "Counts of news headlines that name the entity exactly; opinion pieces and party publications are not "
+                    "counted. Being named is not an indication of anything else."}
+
+
+@app.get("/api/v1/live/entity")
+def read_live_entity(kind: str = Query(..., pattern="^(mp|rs|mla|party|purchaser|state)$"), ref: str = Query(...),
+                     db: Session = Depends(get_db)):
+    """How often news headlines named one entity lately, its rank among entities of that kind, and which
+    publishers named it. Opinion pieces and party publications are counted separately."""
+    M, L = models.LiveMention, models.LiveItem
+    now_ = datetime.datetime.utcnow()
+    mine = db.query(L).join(M, M.item_id == L.id).filter(M.kind == kind, M.ref == ref)
+    def count(hours, genre_filter):
+        return mine.filter(L.published_at >= now_ - datetime.timedelta(hours=hours), genre_filter).count()
+    news_24h = count(24, L.genre.is_(None))
+    rank = None
+    if news_24h:
+        n = func.count(func.distinct(M.item_id))
+        ahead = db.query(M.ref).join(L, L.id == M.item_id)\
+            .filter(M.kind == kind, L.published_at >= now_ - datetime.timedelta(hours=24), L.genre.is_(None))\
+            .group_by(M.ref).having(n > news_24h).count()
+        rank = ahead + 1
+    names = dict(db.query(models.LiveSource.key, models.LiveSource.name))
+    week = now_ - datetime.timedelta(days=7)
+    publishers = db.query(L.source_key, func.count(L.id)).join(M, M.item_id == L.id)\
+        .filter(M.kind == kind, M.ref == ref, L.published_at >= week, L.genre.is_(None))\
+        .group_by(L.source_key).order_by(desc(func.count(L.id))).all()
+    return {
+        "news_24h": news_24h, "news_7d": count(24 * 7, L.genre.is_(None)),
+        "opinion_7d": count(24 * 7, L.genre.isnot(None)), "rank_24h": rank,
+        "publishers_7d": [{"source": names.get(k, k), "headlines": c} for k, c in publishers],
+        "note": "News headlines that name this exactly. Rank is among all entities of this kind named in the last 24 hours. "
+                "Opinion pieces and party publications are counted apart.",
+    }
 
 
 @app.get("/api/v1/live/stream")

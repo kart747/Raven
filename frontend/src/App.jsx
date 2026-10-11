@@ -77,6 +77,7 @@ export default function App() {
   const openEntity = ({ kind, ref }) => {
     if (kind === 'mp') setMpId(Number(ref));
     else if (kind === 'rs') setRsId(Number(ref));
+    else if (kind === 'mla') setCandidateId(Number(ref));
     else if (kind === 'party') setPartyId(ref);
     else if (kind === 'purchaser') setDonorId(Number(ref));
     else if (kind === 'state') setHash({ tab: null, state: ref });

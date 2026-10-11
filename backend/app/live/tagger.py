@@ -1,8 +1,9 @@
 """
 Links live headlines to Raven entities by exact phrase match on the headline only.
 
-Conservative by design: MPs need a full name of two or more significant words that no other MP shares;
-parties use a curated list of names and common abbreviations; purchasers use the same distinctive-name
+Conservative by design: MPs, Rajya Sabha members and MLAs need a full name of two or more significant words
+that no other member of any House shares; parties use a curated list of names and common abbreviations;
+purchasers use the same distinctive-name
 rule as parliamentary questions; states use their canonical names. Indian-language names come from the
 curated lists in `aliases.py`. A match means "named in the headline", nothing more.
 """
@@ -32,9 +33,9 @@ def normalise(text: str) -> str:
 
 
 class Tagger:
-    def __init__(self, parties=(), mps=(), donors=(), states=CANONICAL_STATES, rs=()):
+    def __init__(self, parties=(), mps=(), donors=(), states=CANONICAL_STATES, rs=(), mlas=()):
         """parties: ids; mps: (id, name); donors: (id, name); states: canonical names;
-        rs: Rajya Sabha members (id, name, Hindi name)."""
+        rs: Rajya Sabha members (id, name, Hindi name); mlas: sitting MLAs (candidate id, name)."""
         self.exact: dict[str, list[tuple[str, str, str]]] = {}
         self.stems: dict[str, list[tuple[str, str, str]]] = {}
         party_ids = set(parties)
@@ -44,14 +45,19 @@ class Tagger:
             elif pid in party_ids:
                 self._add(alias, ("party", pid, pid))
 
-        mps, rs = list(mps), list(rs)
-        # A name is used only if no other member of either House has the same significant words
-        keys = Counter(" ".join(sorted(name_tokens(n))) for _, n in mps)
-        keys.update(" ".join(sorted(name_tokens(n))) for _, n, _ in rs)
-        members = [("mp", i, n) for i, n in mps] + [("rs", i, n) for i, n, _ in rs]
-        for kind, member_id, name in members:
+        mps, rs, mlas = list(mps), list(rs), list(mlas)
+        # A name is used only if no other member of Parliament has the same significant words. MLAs follow the same
+        # rule among MLAs, and an MLA who shares a name with a member of Parliament is not tagged: many MPs won their
+        # assembly seat in the last election before moving to Parliament, and are listed in both.
+        key = lambda n: " ".join(sorted(name_tokens(n)))  # noqa: E731
+        keys = Counter(key(n) for _, n in mps)
+        keys.update(key(n) for _, n, _ in rs)
+        mla_keys = Counter(key(n) for _, n in mlas)
+        members = [("mp", i, n, keys) for i, n in mps] + [("rs", i, n, keys) for i, n, _ in rs]
+        members += [("mla", i, n, mla_keys) for i, n in mlas if key(n) not in keys]
+        for kind, member_id, name, counts in members:
             tokens = [w for w in re.findall(r"[a-z]+", name.lower()) if w in name_tokens(name)]
-            if len(tokens) >= 2 and keys[" ".join(sorted(name_tokens(name)))] == 1:
+            if len(tokens) >= 2 and counts[key(name)] == 1:
                 self._add(" ".join(tokens), (kind, str(member_id), name))
         by_name = {n: i for i, n in mps}
         for alias, name in MP_ALIASES.items():
@@ -91,7 +97,9 @@ class Tagger:
                    mps=list(db.query(models.MPActivity.id, models.MPActivity.mp_name)),
                    donors=list(db.query(models.Donor.id, models.Donor.name)),
                    rs=list(db.query(models.RajyaSabhaMember.id, models.RajyaSabhaMember.name,
-                                    models.RajyaSabhaMember.name_hi)))
+                                    models.RajyaSabhaMember.name_hi)),
+                   mlas=list(db.query(models.Candidate.id, models.Candidate.name).filter(
+                       models.Candidate.house == "Vidhan Sabha", models.Candidate.is_winner.is_(True))))
 
     def _add(self, phrase: str, entity: tuple[str, str, str] | None) -> None:
         stem = phrase.endswith("*")

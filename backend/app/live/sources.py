@@ -24,6 +24,9 @@ class Source:
     params: dict = field(default_factory=dict)
     # Titles to leave out (case-insensitive regex), e.g. items that are about private individuals, not institutions
     skip_titles: str = ""
+    # "opinion" for an opinion-section feed, "party" for a party's own or party-tied publication; empty: every item
+    # is checked for the publisher's opinion labels (poller.genre)
+    genre: str = ""
 
 
 SOURCES = [
@@ -50,6 +53,22 @@ SOURCES = [
            "https://economictimes.indiatimes.com/news/politics-and-nation/rssfeeds/1052732854.cms", "politics",
            "https://economictimes.indiatimes.com"),
     Source("news18-politics", "News18: Politics", "https://www.news18.com/rss/politics.xml", "politics", "https://www.news18.com"),
+    # Opinion sections: shown apart from reporting and never counted in Top stories or trending
+    Source("hindu-opinion", "The Hindu: Opinion", "https://www.thehindu.com/opinion/feeder/default.rss", "opinion",
+           "https://www.thehindu.com", min_interval_minutes=30, genre="opinion"),
+    Source("ie-opinion", "Indian Express: Opinion", "https://indianexpress.com/section/opinion/feed/", "opinion",
+           "https://indianexpress.com", min_interval_minutes=30, genre="opinion"),
+    Source("theprint-opinion", "ThePrint: Opinion", "https://theprint.in/category/opinion/feed/", "opinion",
+           "https://theprint.in", min_interval_minutes=30, genre="opinion"),
+    Source("ht-opinion", "Hindustan Times: Opinion", "https://www.hindustantimes.com/feeds/rss/opinion/rssfeed.xml",
+           "opinion", "https://www.hindustantimes.com", min_interval_minutes=30, genre="opinion"),
+    Source("mint-opinion", "Mint: Opinion", "https://www.livemint.com/rss/opinion", "opinion", "https://www.livemint.com",
+           min_interval_minutes=30, genre="opinion"),
+    # Publications tied to a party or its parent organisation, one from each side; labelled as such, never counted
+    Source("organiser", "Organiser (RSS weekly)", "https://organiser.org/feed/", "party", "https://organiser.org",
+           min_interval_minutes=30, genre="party"),
+    Source("national-herald", "National Herald (Congress-founded)", "https://www.nationalheraldindia.com/stories.rss",
+           "party", "https://www.nationalheraldindia.com", min_interval_minutes=30, genre="party"),
     # National news
     Source("thehindu-national", "The Hindu: National", "https://www.thehindu.com/news/national/feeder/default.rss", "national",
            "https://www.thehindu.com"),
@@ -62,6 +81,14 @@ SOURCES = [
     Source("scroll", "Scroll", "https://feeds.feedburner.com/ScrollinArticles.rss", "national", "https://scroll.in"),
     Source("tnm", "The News Minute", "https://www.thenewsminute.com/feed", "national", "https://www.thenewsminute.com"),
     Source("indiatoday", "India Today", "https://www.indiatoday.in/rss/1206578", "national", "https://www.indiatoday.in"),
+    Source("zee-india", "Zee News: India", "https://zeenews.india.com/rss/india-national-news.xml", "national",
+           "https://zeenews.india.com"),
+    Source("republic-india", "Republic: India", "https://www.republicworld.com/rss/india.xml", "national",
+           "https://www.republicworld.com"),
+    Source("timesnow-india", "Times Now: India", "https://www.timesnownews.com/feeds/gns-en-india.xml", "national",
+           "https://www.timesnownews.com"),
+    Source("frontline", "Frontline", "https://frontline.thehindu.com/feeder/default.rss", "national",
+           "https://frontline.thehindu.com", min_interval_minutes=60),
     # State news in English
     Source("hindu-tn", "The Hindu: Tamil Nadu", "https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss",
            "states", "https://www.thehindu.com"),
@@ -83,6 +110,8 @@ SOURCES = [
            "https://www.pratidintime.com"),
     Source("nenow", "Northeast Now", "https://nenow.in/feed", "states", "https://nenow.in"),
     Source("eastmojo", "EastMojo", "https://www.eastmojo.com/feed/", "states", "https://www.eastmojo.com", min_interval_minutes=30),
+    Source("onmanorama", "Onmanorama (Kerala)", "https://www.onmanorama.com/kerala.feeds.onmrss.xml", "states",
+           "https://www.onmanorama.com"),
     Source("kashmir-observer", "Kashmir Observer", "https://kashmirobserver.net/feed/", "states", "https://kashmirobserver.net",
            min_interval_minutes=30),
     # Courts
@@ -100,6 +129,8 @@ SOURCES = [
     Source("ndtv-khabar", "NDTV Khabar", "https://feeds.feedburner.com/ndtvkhabar-latest", "languages", "https://ndtv.in", language="hi"),
     Source("amarujala", "Amar Ujala", "https://www.amarujala.com/rss/breaking-news.xml", "languages", "https://www.amarujala.com",
            language="hi"),
+    Source("bhaskar", "Dainik Bhaskar", "https://www.bhaskar.com/rss-v1--category-1061.xml", "languages",
+           "https://www.bhaskar.com", language="hi"),
     Source("abp-live", "ABP Live (Hindi)", "https://www.abplive.com/home/feed", "languages", "https://www.abplive.com", language="hi"),
     Source("bbc-marathi", "BBC Marathi", "https://feeds.bbci.co.uk/marathi/rss.xml", "languages", "https://www.bbc.com/marathi",
            language="mr"),
@@ -135,8 +166,8 @@ SOURCES = [
 ]
 
 BY_KEY = {s.key: s for s in SOURCES}
-CATEGORIES = ["government", "politics", "national", "states", "courts", "factcheck", "languages", "global"]
+CATEGORIES = ["government", "politics", "national", "states", "courts", "factcheck", "languages", "global", "opinion", "party"]
 LANGUAGES = {"en": "English", "hi": "हिन्दी", "mr": "मराठी", "gu": "ગુજરાતી", "pa": "ਪੰਜਾਬੀ", "bn": "বাংলা",
              "ta": "தமிழ்", "te": "తెలుగు", "kn": "ಕನ್ನಡ", "ml": "മലയാളം"}
-assert all(s.category in CATEGORIES and s.language in LANGUAGES for s in SOURCES)
+assert all(s.category in CATEGORIES and s.language in LANGUAGES and s.genre in ("", "opinion", "party") for s in SOURCES)
 assert len(BY_KEY) == len(SOURCES), "duplicate source key"

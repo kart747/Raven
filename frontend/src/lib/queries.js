@@ -142,22 +142,28 @@ export const useCandidateProfile = (id) =>
 export const useLive = (params) =>
   useQuery({ queryKey: ['live', params], queryFn: () => apiGet('/api/v1/live', params), refetchInterval: 5 * 60 * 1000 });
 
-/** Asks the API to search GDELT now for headlines naming an MP or Rajya Sabha member (at most hourly per member),
+/** Asks the API to search GDELT now for headlines naming an MP, Rajya Sabha member or MLA (at most hourly per member),
  * then reloads that member's headlines if any were added. */
 export function useMemberNewsSearch(kind, ref) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['member-news', kind, ref],
-    enabled: kind === 'mp' || kind === 'rs',
+    enabled: kind === 'mp' || kind === 'rs' || kind === 'mla',
     staleTime: 60 * 60 * 1000,
     retry: false,
     queryFn: async () => {
       const result = await apiPost('/api/v1/live/member-news', { kind, ref });
-      if (result.new_items > 0) queryClient.invalidateQueries({ queryKey: ['live'] });
+      if (result.new_items > 0) {
+        queryClient.invalidateQueries({ queryKey: ['live'] });
+        queryClient.invalidateQueries({ queryKey: ['live-entity', kind, ref] });
+      }
       return result;
     },
   });
 }
+
+export const useLiveEntity = (kind, ref) =>
+  useQuery({ queryKey: ['live-entity', kind, ref], queryFn: () => apiGet('/api/v1/live/entity', { kind, ref }), refetchInterval: 5 * 60 * 1000 });
 
 export const useLiveTrending = (hours = 24) =>
   useQuery({ queryKey: ['live-trending', hours], queryFn: () => apiGet('/api/v1/live/trending', { hours }), refetchInterval: 2 * 60 * 1000 });

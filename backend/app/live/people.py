@@ -1,12 +1,14 @@
 """
-Latest headlines naming each MP and Rajya Sabha member, from the GDELT DOC 2.0 API.
+Latest headlines naming each MP, Rajya Sabha member and sitting MLA, from the GDELT DOC 2.0 API.
 
 The public feeds link a member only when one of their headlines happens to name them. This searches GDELT for
 each member by the names the tagger links to them, and keeps only headlines the tagger links to that member, so
 "In the news" still means "named in the headline", nothing more.
 
-- one member per call; members never searched go first, then those searched longest ago
-- a member is searched again after REFRESH_HOURS; opening their profile asks sooner (`refresh_one`)
+- one member per call; MPs and Rajya Sabha members go before MLAs, and within each, never searched first, then
+  those searched longest ago
+- MPs and Rajya Sabha members are searched again after REFRESH_HOURS, MLAs after a week; opening a profile asks
+  sooner (`refresh_one`)
 - every request takes a turn at the GDELT rate limit shared with the GDELT feed (`poller.fetch_gdelt`)
 """
 import datetime
@@ -21,7 +23,9 @@ from .sources import BY_KEY
 from .tagger import Tagger
 
 SOURCE = BY_KEY["gdelt-people"]
-REFRESH_HOURS = float(os.getenv("LIVE_PEOPLE_REFRESH_HOURS", "6"))
+KINDS = ("mp", "rs", "mla")
+REFRESH_HOURS = float(os.getenv("LIVE_PEOPLE_REFRESH_HOURS", "24"))
+MLA_REFRESH_HOURS = 24 * 7   # ~4,000 MLAs: a week per round at one search a minute, after MPs
 PROFILE_REFRESH_MINUTES = 60
 _cache: tuple[float, Tagger | None, dict] = (0.0, None, {})
 _cache_lock = threading.Lock()
@@ -33,7 +37,7 @@ def names_by_member(tagger: Tagger) -> dict[tuple[str, str], list[str]]:
     for phrase, entities in tagger.exact.items():
         if phrase.isascii():
             for kind, ref, _ in entities:
-                if kind in ("mp", "rs"):
+                if kind in KINDS:
                     out.setdefault((kind, ref), []).append(phrase)
     return out
 
@@ -110,11 +114,12 @@ def run_next() -> dict | None:
     db = SessionLocal()
     try:
         last = {(p.kind, p.ref): p.last_fetch_at for p in db.query(models.LivePersonFetch)}
-        due_before = now() - datetime.timedelta(hours=REFRESH_HOURS)
-        due = [m for m in names if last.get(m) is None or last[m] < due_before]
+        due_before = {kind: now() - datetime.timedelta(hours=MLA_REFRESH_HOURS if kind == "mla" else REFRESH_HOURS)
+                      for kind in KINDS}
+        due = [m for m in names if last.get(m) is None or last[m] < due_before[m[0]]]
         if not due:
             return None
-        kind, ref = min(due, key=lambda m: last.get(m) or datetime.datetime.min)
+        kind, ref = min(due, key=lambda m: (m[0] == "mla", last.get(m) or datetime.datetime.min))
         return {"member": f"{kind}:{ref}", **search(db, kind, ref)}
     finally:
         db.close()

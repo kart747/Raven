@@ -26,7 +26,7 @@ import requests
 
 from ..database import SessionLocal, ensure_schema
 from .. import models
-from .sources import SOURCES, Source
+from .sources import BY_KEY, SOURCES, Source
 from .tagger import Tagger
 
 logger = logging.getLogger("raven.live")
@@ -114,6 +114,24 @@ _PAN = re.compile(r"\s*\(?\s*(?:PAN\s*(?:No\.?)?\s*[:\-]?\s*)?\b[A-Z]{5}[0-9]{4}
 
 def clean_title(title: str) -> str:
     return re.sub(r"\s{2,}", " ", _PAN.sub(" ", title)).strip()
+
+
+# The publisher's own labels for opinion: the section in the link, or a label in the headline. Nothing is inferred
+# from what the headline says.
+_OPINION_SECTIONS = {"opinion", "opinions", "editorial", "editorials", "op-ed", "oped", "column", "columns",
+                     "columnist", "columnists", "blog", "blogs", "commentary", "views"}
+_OPINION_LABEL = re.compile(r"^\s*(opinion|editorial|op-ed|column|comment|view)\s*[:|\u2013\u2014-]\s|\|\s*opinion\s*$", re.I)
+
+
+def genre(s: Source, url: str, title: str) -> str | None:
+    """None for reporting, "opinion" or "party" (see models.LiveItem.genre)."""
+    if s.genre:
+        return s.genre
+    parts = urllib.parse.urlsplit(url)
+    if parts.netloc.startswith("blogs.") or _OPINION_SECTIONS.intersection(parts.path.lower().split("/")) \
+            or _OPINION_LABEL.search(title):
+        return "opinion"
+    return None
 
 
 def parse_rss(content: bytes) -> list[dict]:
@@ -247,7 +265,7 @@ def store(db, s: Source, items: list[dict], seen: datetime.datetime, tagger: Tag
         item = models.LiveItem(source_key=s.key, url=i["url"], title=i["title"], published_at=published,
                                fetched_at=seen, time_estimated=estimated,
                                date_only=bool(i.get("date_only")) and not estimated,
-                               category=s.category, language=s.language)
+                               category=s.category, language=s.language, genre=genre(s, i["url"], i["title"]))
         db.add(item)
         db.flush()
         for kind, ref, label in tags:
@@ -318,18 +336,20 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
 
 
 def retag() -> dict:
-    """Re-run the tagger over every stored headline (after tagging rules or entity data change)."""
+    """Re-run the tagger and the opinion labels over every stored headline (after rules or entity data change)."""
     ensure_schema()
     db = SessionLocal()
     try:
         tagger = Tagger.from_db(db)
         db.query(models.LiveMention).delete(synchronize_session=False)
-        n = 0
-        for item_id, title in db.query(models.LiveItem.id, models.LiveItem.title):
-            for kind, ref, label in tagger.tag(title):
-                db.add(models.LiveMention(item_id=item_id, kind=kind, ref=ref, label=label))
+        n, genres = 0, {}
+        for item in db.query(models.LiveItem):
+            for kind, ref, label in tagger.tag(item.title):
+                db.add(models.LiveMention(item_id=item.id, kind=kind, ref=ref, label=label))
                 n += 1
+            item.genre = genre(BY_KEY.get(item.source_key) or Source("", "", "", "", ""), item.url, item.title)
+            genres[item.genre or "reporting"] = genres.get(item.genre or "reporting", 0) + 1
         db.commit()
-        return {"mentions": n}
+        return {"mentions": n, "headlines": genres}
     finally:
         db.close()
