@@ -499,3 +499,57 @@ def test_live_tagger_names_rajya_sabha_members():
     assert tags("मल्लिकार्जुन खड़गे का बयान") == tags("मल्लिकार्जुन खरगे का बयान") == {("rs", "12")}
     assert tags("Keralam orders probe") == {("state", "Kerala")}
     assert tags("Jaishankar Road traffic") == set()         # a single surname is not enough
+
+
+def test_member_news_searches_by_tagger_names_and_keeps_only_headlines_naming_the_member(tmp_path):
+    import datetime as dt
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import models
+    from app.database import Base
+    from app.live.people import SOURCE, names_by_member, query
+    from app.live.poller import store
+    from app.live.tagger import Tagger
+    t = Tagger(mps=[(1, "Narendra Modi"), (2, "Rahul Gandhi"), (3, "Rahul Gandhi")], rs=[(7, "Kapil Sibal", "कपिल सिब्बल")])
+    names = names_by_member(t)
+    assert names[("rs", "7")] == ["kapil sibal"]               # Latin-script names only
+    assert ("mp", "2") not in names and ("mp", "3") not in names   # a shared name links no one, so is never searched
+    assert query(["kapil sibal"]) == '"kapil sibal" sourcecountry:IN sourcelang:english'
+    assert query(["b c", "a b"]) == '("a b" OR "b c") sourcecountry:IN sourcelang:english'
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'live.db'}")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    db.add(models.LiveSource(key=SOURCE.key, name=SOURCE.name, category=SOURCE.category, url=SOURCE.url,
+                             consecutive_failures=0, items_total=0))
+    seen = dt.datetime(2026, 10, 11, 6, 0)
+    items = [{"title": "Kapil Sibal argues in Supreme Court", "url": "https://a.in/1", "published_at": seen},
+             {"title": "Senior advocate argues in Supreme Court", "url": "https://a.in/2", "published_at": seen}]
+    assert store(db, SOURCE, items, seen, t, require=("rs", "7")) == 1    # the article text matched; the headline didn't
+    assert store(db, SOURCE, items, seen, t, require=("rs", "7")) == 0    # already stored
+    db.commit()
+    assert [(m.kind, m.ref) for m in db.query(models.LiveMention)] == [("rs", "7")]
+
+
+def test_member_news_search_leaves_a_rate_limited_member_due(tmp_path, monkeypatch):
+    import datetime as dt
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import models
+    from app.database import Base
+    from app.live import people
+    from app.live.tagger import Tagger
+    t = Tagger(rs=[(7, "Kapil Sibal", None)])
+    monkeypatch.setattr(people, "_members", lambda: (t, people.names_by_member(t)))
+    engine = create_engine(f"sqlite:///{tmp_path / 'live.db'}")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    replies = iter([("http-429", []),
+                    ("ok", [{"title": "Kapil Sibal on the bill", "url": "https://a.in/1", "published_at": dt.datetime(2026, 10, 1)}])])
+    monkeypatch.setattr(people, "fetch_gdelt", lambda params: next(replies))
+    assert people.search(db, "rs", "7") == {"status": "http-429", "new_items": 0}
+    assert db.get(models.LivePersonFetch, ("rs", "7")).last_fetch_at is None      # still due
+    assert people.search(db, "rs", "7") == {"status": "ok", "new_items": 1}
+    person = db.get(models.LivePersonFetch, ("rs", "7"))
+    assert person.last_fetch_at and person.items_total == 1
+    assert db.get(models.LiveSource, "gdelt-people").items_total == 1

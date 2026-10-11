@@ -341,3 +341,14 @@ class LiveMention(Base):
     label = Column(String, nullable=False)
 
     __table_args__ = (Index("ix_live_mentions_kind_ref", "kind", "ref"),)
+
+
+class LivePersonFetch(Base):
+    """When Raven last searched GDELT for headlines naming one MP or Rajya Sabha member."""
+    __tablename__ = "live_person_fetches"
+
+    kind = Column(String, primary_key=True)          # mp | rs
+    ref = Column(String, primary_key=True)           # MPActivity id or RajyaSabhaMember id
+    last_fetch_at = Column(DateTime, nullable=True, index=True)
+    last_status = Column(String, nullable=True)
+    items_total = Column(Integer, nullable=False, default=0)

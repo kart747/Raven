@@ -11,6 +11,12 @@ export function apiUrl(path, params = {}) {
   return `${API_BASE}${path}${query ? `?${query}` : ''}`;
 }
 
+export async function apiPost(path, params) {
+  const res = await fetch(apiUrl(path, params), { method: 'POST' });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText} — ${path}`);
+  return res.json();
+}
+
 export async function apiGet(path, params) {
   const res = await fetch(apiUrl(path, params));
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} — ${path}`);

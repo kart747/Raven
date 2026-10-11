@@ -74,6 +74,16 @@ def _poll_live():
         logger.exception("Live poll failed")
 
 
+def _search_next_member():
+    from .live.people import run_next
+    try:
+        result = run_next()
+        if result:
+            logger.info("Member news: %s", result)
+    except Exception:
+        logger.exception("Member news search failed")
+
+
 def _refresh_legislative():
     """Weekly re-pull of Lok Sabha activity (the source CSVs update after each session)."""
     from .legislative_ingest import ingest_legislative_data
@@ -96,6 +106,11 @@ async def lifespan(app: FastAPI):
     if os.getenv("LIVE_ENABLED", "1") == "1":
         # Live feeds: checked every 2 minutes; each source is only fetched when its own interval has passed
         scheduler.add_job(_poll_live, "interval", minutes=2, id="live_poll_job", max_instances=1, coalesce=True)
+        if os.getenv("LIVE_PEOPLE_ENABLED", "1") == "1":
+            # One MP or Rajya Sabha member searched on GDELT per run (~800 members, each about once a day)
+            scheduler.add_job(_search_next_member, "interval",
+                              minutes=float(os.getenv("LIVE_PEOPLE_INTERVAL_MINUTES", "2")),
+                              id="live_people_job", max_instances=1, coalesce=True)
     if os.getenv("ENABLE_SCHEDULED_INGEST") == "1":
         scheduler.add_job(_refresh_legislative, "interval", days=7, id="legislative_refresh_job")
     scheduler.start()
@@ -1472,6 +1487,17 @@ def read_live_states(hours: int = Query(24, ge=1, le=24 * 14), db: Session = Dep
         .filter(M.kind == "state", L.published_at >= since).group_by(M.ref).all()
     return {"hours": hours, "states": {ref: n for ref, n in rows},
             "note": "Headlines that name the state exactly, in English or an Indian language. Coverage varies by state."}
+
+
+@app.post("/api/v1/live/member-news")
+async def refresh_member_news(kind: str = Query(..., pattern="^(mp|rs)$"), ref: int = Query(...),
+                              db: Session = Depends(get_db)):
+    """Search GDELT now for headlines naming this MP or Rajya Sabha member (at most once an hour per member)."""
+    model = models.MPActivity if kind == "mp" else models.RajyaSabhaMember
+    if db.get(model, ref) is None:
+        raise HTTPException(status_code=404, detail="Member not found")
+    from .live.people import refresh_one
+    return await asyncio.to_thread(refresh_one, kind, str(ref))
 
 
 @app.get("/api/v1/live/sources")

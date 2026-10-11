@@ -16,12 +16,14 @@ Data management commands. Run from backend/:
     python -m app.cli brief                # regenerate the AI brief
     python -m app.cli live-poll            # fetch every live source once now
     python -m app.cli live-worker          # keep polling live sources (each at its own interval)
+    python -m app.cli live-people [--only mp:ID rs:ID]   # GDELT search for headlines naming members
     python -m app.cli build-seat-map       # constituency map joined to candidate data (frontend/public)
     python -m app.cli export-release       # open data release: CSVs + manifest in data/releases/
     python -m app.cli ingest-all           # all of the above, in order
 """
 import argparse
 import json
+import re
 
 from dotenv import load_dotenv
 
@@ -109,10 +111,25 @@ def live_retag():
     print(json.dumps(retag(), indent=2))
 
 
+def live_people(only=None):
+    """Search GDELT for headlines naming members: the given kind:ref members, else the next one due."""
+    from .live.people import refresh_one, run_next
+    if only:
+        report = {m: refresh_one(*m.split(":", 1)) for m in only}
+    else:
+        report = run_next() or {"status": "no member due"}
+    print(json.dumps(report, indent=2))
+
+
 def live_worker():
     """Poll live sources forever (each source keeps its own interval). For a separate worker process."""
+    import os
     import time
+    from .live.people import run_next
     from .live.poller import poll
+    people = os.getenv("LIVE_PEOPLE_ENABLED", "1") == "1"
+    people_every = float(os.getenv("LIVE_PEOPLE_INTERVAL_MINUTES", "2")) * 60
+    last_person = 0.0
     while True:
         try:
             report = poll()
@@ -121,6 +138,14 @@ def live_worker():
             report = {}
         for key, r in report.items():
             print(f"{key}: {r['status']} (+{r['new_items']})", flush=True)
+        if people and time.time() - last_person >= people_every:
+            last_person = time.time()
+            try:
+                result = run_next()
+                if result:
+                    print(f"member news {result['member']}: {result['status']} (+{result['new_items']})", flush=True)
+            except Exception as exc:
+                print(f"member news failed: {exc}", flush=True)
         time.sleep(60)
 
 
@@ -152,6 +177,7 @@ COMMANDS = {
     "live-poll": live_poll,
     "live-worker": live_worker,
     "live-retag": live_retag,
+    "live-people": live_people,
 }
 
 
@@ -162,7 +188,8 @@ def main():
     parser.add_argument("--status", help="ingest-fcra-status: Active | Suspended | Cancelled")
     parser.add_argument("--source-url", help="ingest-fcra-status: page the list was downloaded from")
     parser.add_argument("--previous", help="export-release: previous release's manifest.json, to report changes")
-    parser.add_argument("--only", nargs="+", metavar="KEY", help="live-poll: poll only these sources (keys in app/live/sources.py)")
+    parser.add_argument("--only", nargs="+", metavar="KEY", help="live-poll: poll only these sources (keys in app/live/sources.py); "
+                             "live-people: search only these members (mp:ID or rs:ID)")
     args = parser.parse_args()
     if args.command == "ingest-fcra-status":
         if not (args.file and args.status and args.source_url):
@@ -176,6 +203,11 @@ def main():
         if unknown:
             parser.error(f"unknown live source {', '.join(unknown)}; known: {', '.join(BY_KEY)}")
         live_poll(args.only)
+    elif args.command == "live-people":
+        bad = [m for m in args.only or [] if not re.fullmatch(r"(mp|rs):\d+", m)]
+        if bad:
+            parser.error(f"live-people --only takes members as mp:ID or rs:ID, not {', '.join(bad)}")
+        live_people(args.only)
     elif args.command == "ingest-all":
         for name in ("seed", "ingest-bonds", "ingest-fcra", "ingest-candidates", "ingest-assemblies", "ingest-asset-growth", "ingest-legislative", "ingest-member-terms", "ingest-rajya-sabha", "ingest-questions", "ingest-events", "brief"):
             print(f"\n=== {name} ===")

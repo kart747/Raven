@@ -1,12 +1,15 @@
 import { ExternalLink, Rss } from 'lucide-react';
 import { apiUrl } from '../../api';
-import { useLive } from '../../lib/queries';
-import { itemTime } from '../../lib/time';
+import { useLive, useMemberNewsSearch } from '../../lib/queries';
+import { itemTime, timeAgo } from '../../lib/time';
 
-/** Recent headlines naming this entity (exact name match), for profile windows. */
+/** Recent headlines naming this entity (exact name match), for profile windows. For MPs and Rajya Sabha members,
+ * opening the profile also searches GDELT for new headlines naming them. */
 export default function InTheNews({ kind, refId, title = 'In the news' }) {
   const { data } = useLive({ kind, ref: String(refId), limit: 8 });
+  const search = useMemberNewsSearch(kind, String(refId));
   const items = data?.data || [];
+  const member = kind === 'mp' || kind === 'rs';
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
@@ -18,7 +21,9 @@ export default function InTheNews({ kind, refId, title = 'In the news' }) {
         </a>
       </div>
       {items.length === 0 ? (
-        <p className="text-xs text-slate-500">No recent headlines name this exactly.</p>
+        <p className="text-xs text-slate-500">
+          {member && search.isFetching ? 'Searching news for headlines naming this member…' : 'No recent headlines name this exactly.'}
+        </p>
       ) : (
         <div className="flex flex-col gap-1">
           {items.map((i) => (
@@ -32,7 +37,11 @@ export default function InTheNews({ kind, refId, title = 'In the news' }) {
           ))}
         </div>
       )}
-      <p className="text-[10px] text-slate-500 mt-1">Headlines from public feeds that name this exactly; may include others with the same name.</p>
+      <p className="text-[10px] text-slate-500 mt-1">
+        Headlines from public feeds{member ? ' and GDELT' : ''} that name this exactly; may include others with the same name.
+        {member && search.data?.searched_at && search.data.status !== 'no distinctive name'
+          && ` News searched ${timeAgo(search.data.searched_at)}.`}
+      </p>
     </div>
   );
 }

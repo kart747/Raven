@@ -43,7 +43,7 @@ const SOURCES = [
     borderAccent: 'border-l-cyan-500',
     pill: { label: 'Live Feed', color: 'bg-cyan-950/60 border-cyan-800/40 text-cyan-400' },
     name: 'Live headlines: PIB, RBI, SEBI, news publishers, GDELT',
-    subtitle: '55 public RSS feeds in English and nine Indian languages, and the GDELT DOC 2.0 API',
+    subtitle: '55 public RSS feeds in English and nine Indian languages, and the GDELT DOC 2.0 API (including a search for each MP and Rajya Sabha member)',
     url: 'https://pib.gov.in',
     license: 'Headline, link and time only; full stories stay on the publisher\'s site',
     licenseUrl: 'https://www.gdeltproject.org/about.html#termsofuse',
@@ -54,7 +54,8 @@ const SOURCES = [
       'newspapers, papers in Hindi, Marathi, Gujarati, Punjabi, Bengali, Tamil, Telugu, Kannada and Malayalam, legal news, ' +
       'fact-checkers) and from GDELT for global coverage of India. robots.txt is honoured, ' +
       'requests are conditional (ETag / Last-Modified) and failing sources back off. Headlines are tagged when they ' +
-      'name an MP, party, bond purchaser or state exactly, and are kept for 60 days.',
+      'name an MP, party, bond purchaser or state exactly, and are kept for 60 days. Each MP and Rajya Sabha member is also ' +
+      'searched on GDELT by name (about once a day, and when their profile is opened); only headlines that name them are kept.',
     stats: null,
     limitation: 'PIB\'s feed gives no publication time, so PIB items show when Raven first saw them ("seen …"); SEBI\'s ' +
       'gives dates only. Tags are exact name matches in the headline and can include different people who share a name; ' +

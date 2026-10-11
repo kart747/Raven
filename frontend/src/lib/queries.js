@@ -1,5 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { apiGet } from '../api';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiGet, apiPost } from '../api';
 
 // One hook per API resource so caching and loading/error states are shared across components.
 
@@ -141,6 +141,23 @@ export const useCandidateProfile = (id) =>
 
 export const useLive = (params) =>
   useQuery({ queryKey: ['live', params], queryFn: () => apiGet('/api/v1/live', params), refetchInterval: 5 * 60 * 1000 });
+
+/** Asks the API to search GDELT now for headlines naming an MP or Rajya Sabha member (at most hourly per member),
+ * then reloads that member's headlines if any were added. */
+export function useMemberNewsSearch(kind, ref) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ['member-news', kind, ref],
+    enabled: kind === 'mp' || kind === 'rs',
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const result = await apiPost('/api/v1/live/member-news', { kind, ref });
+      if (result.new_items > 0) queryClient.invalidateQueries({ queryKey: ['live'] });
+      return result;
+    },
+  });
+}
 
 export const useLiveTrending = (hours = 24) =>
   useQuery({ queryKey: ['live-trending', hours], queryFn: () => apiGet('/api/v1/live/trending', { hours }), refetchInterval: 2 * 60 * 1000 });

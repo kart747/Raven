@@ -17,7 +17,7 @@ class Source:
     category: str               # one of CATEGORIES
     homepage: str
     language: str = "en"
-    kind: str = "rss"           # rss | gdelt
+    kind: str = "rss"           # rss | gdelt | gdelt-people
     min_interval_minutes: int = 10
     # Some government firewalls reject user-agents containing a contact URL; we still identify as Raven
     user_agent: str | None = None
@@ -128,6 +128,10 @@ SOURCES = [
            params={"query": '(election OR parliament OR "Lok Sabha" OR "Rajya Sabha" OR minister OR "Supreme Court" '
                             'OR "Election Commission") sourcecountry:IN sourcelang:english',
                    "mode": "artlist", "format": "json", "maxrecords": "75", "timespan": "6h", "sort": "datedesc"}),
+    # One GDELT search per MP or Rajya Sabha member, by the name the tagger links to them (see live/people.py).
+    # Only headlines that name the member are kept. Shares GDELT's rate limit with the source above.
+    Source("gdelt-people", "GDELT: headlines naming MPs", "https://api.gdeltproject.org/api/v2/doc/doc", "global",
+           "https://www.gdeltproject.org", kind="gdelt-people", min_interval_minutes=2),
 ]
 
 BY_KEY = {s.key: s for s in SOURCES}

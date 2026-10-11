@@ -15,6 +15,7 @@ import html
 import logging
 import os
 import re
+import threading
 import time
 import urllib.parse
 import urllib.robotparser
@@ -137,28 +138,65 @@ def _due(row: models.LiveSource, source: Source) -> bool:
     return now() - row.last_fetch_at >= datetime.timedelta(minutes=backoff)
 
 
+GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_GAP_SECONDS = 6          # GDELT asks for at most one request every 5 seconds, from all of Raven together
+GDELT_PAUSE_SECONDS = 15 * 60  # after GDELT says we are over its limit
+_gdelt_lock = threading.Lock()
+_gdelt_last = 0.0
+_gdelt_paused_until = 0.0
+
+
+def gdelt_slot(wait: float = 30) -> bool:
+    """Wait for a turn to call GDELT. False while GDELT has asked us to slow down, or if no turn came within `wait`."""
+    global _gdelt_last
+    if time.time() < _gdelt_paused_until or not _gdelt_lock.acquire(timeout=wait):
+        return False
+    try:
+        gap = _gdelt_last + GDELT_GAP_SECONDS - time.time()
+        if gap > 0:
+            time.sleep(gap)
+        _gdelt_last = time.time()
+        return True
+    finally:
+        _gdelt_lock.release()
+
+
+def fetch_gdelt(params: dict, agent: str = USER_AGENT) -> tuple[str, list[dict]]:
+    """(status, items) for one GDELT DOC API query, taking a turn at the shared rate limit."""
+    global _gdelt_paused_until
+    if not robots_allows(GDELT_URL, agent):
+        return "robots-disallowed", []
+    if not gdelt_slot():
+        return "paused: GDELT rate limit", []
+    r = requests.get(GDELT_URL, params=params, headers={"User-Agent": agent}, timeout=TIMEOUT)
+    if r.status_code == 429:
+        _gdelt_paused_until = time.time() + GDELT_PAUSE_SECONDS
+    if r.status_code != 200:
+        return f"http-{r.status_code}", []
+    try:
+        return "ok", parse_gdelt(r.json())
+    except ValueError:   # GDELT answers a malformed or too-frequent query with plain text
+        return "error: non-JSON reply (" + r.text[:80].strip() + ")", []
+
+
 def fetch(source: Source, etag: str | None = None, last_modified: str | None = None) -> tuple[str, list[dict], str | None, str | None]:
     """(status, items, etag, last_modified). Touches no database state, so sources can be fetched in parallel."""
     agent = source.user_agent or USER_AGENT
     if not robots_allows(source.url, agent):
         return "robots-disallowed", [], etag, last_modified
-    headers = {"User-Agent": agent}
-    if source.kind == "rss":
-        if etag:
-            headers["If-None-Match"] = etag
-        if last_modified:
-            headers["If-Modified-Since"] = last_modified
+    if source.kind == "gdelt":
+        status, items = fetch_gdelt(source.params, agent)
+        return status, items, etag, last_modified
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
     r = requests.get(source.url, params=source.params or None, headers=headers, timeout=TIMEOUT)
     if r.status_code == 304:
         return "not-modified", [], etag, last_modified
     if r.status_code != 200:
         return f"http-{r.status_code}", [], etag, last_modified
     etag, last_modified = r.headers.get("ETag"), r.headers.get("Last-Modified")
-    if source.kind == "gdelt":
-        try:
-            return "ok", parse_gdelt(r.json()), etag, last_modified
-        except ValueError:
-            return "error: non-JSON reply (rate limited?)", [], etag, last_modified
     return "ok", parse_rss(r.content), etag, last_modified
 
 
@@ -180,6 +218,33 @@ def _published(item: dict, seen: datetime.datetime) -> tuple[datetime.datetime, 
     return min(when, seen), False
 
 
+def store(db, s: Source, items: list[dict], seen: datetime.datetime, tagger: Tagger,
+          require: tuple[str, str] | None = None) -> int:
+    """Add the headlines not stored yet, with the entities they name. With `require` (kind, ref), keep only
+    headlines that name that entity. Returns how many were added; the caller commits."""
+    known = {u for (u,) in db.query(models.LiveItem.url).filter(models.LiveItem.url.in_([i["url"] for i in items]))}
+    skip = re.compile(s.skip_titles, re.I) if s.skip_titles else None
+    added = 0
+    for i in items:
+        if i["url"] in known or (skip and skip.search(i["title"])):
+            continue
+        tags = tagger.tag(i["title"])
+        if require and not any((kind, ref) == require for kind, ref, _ in tags):
+            continue
+        known.add(i["url"])
+        published, estimated = _published(i, seen)
+        item = models.LiveItem(source_key=s.key, url=i["url"], title=i["title"], published_at=published,
+                               fetched_at=seen, time_estimated=estimated,
+                               date_only=bool(i.get("date_only")) and not estimated,
+                               category=s.category, language=s.language)
+        db.add(item)
+        db.flush()
+        for kind, ref, label in tags:
+            db.add(models.LiveMention(item_id=item.id, kind=kind, ref=ref, label=label))
+        added += 1
+    return added
+
+
 def poll(force: bool = False, only: list[str] | None = None) -> dict:
     """Fetch every due source once. Returns per-source results."""
     ensure_schema()
@@ -199,7 +264,8 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
         db.commit()
         rows = {r.key: r for r in db.query(models.LiveSource)}
 
-        due = [s for s in SOURCES if (not only or s.key in only) and (force or _due(rows[s.key], s))]
+        due = [s for s in SOURCES if s.kind != "gdelt-people" and (not only or s.key in only)
+               and (force or _due(rows[s.key], s))]   # people searches run from live/people.py
         validators = {s.key: (rows[s.key].etag, rows[s.key].last_modified) for s in due}
         by_host: dict[str, list[Source]] = {}
         for s in due:   # one request at a time per publisher; different publishers in parallel
@@ -222,24 +288,8 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
                 row.last_ok_at = row.last_fetch_at
             added = 0
             if items:
-                known = {u for (u,) in db.query(models.LiveItem.url).filter(
-                    models.LiveItem.url.in_([i["url"] for i in items]))}
                 tagger = tagger or Tagger.from_db(db)
-                skip = re.compile(s.skip_titles, re.I) if s.skip_titles else None
-                for i in items:
-                    if i["url"] in known or (skip and skip.search(i["title"])):
-                        continue
-                    known.add(i["url"])
-                    published, estimated = _published(i, row.last_fetch_at)
-                    item = models.LiveItem(source_key=s.key, url=i["url"], title=i["title"], published_at=published,
-                                           fetched_at=row.last_fetch_at, time_estimated=estimated,
-                                           date_only=bool(i.get("date_only")) and not estimated,
-                                           category=s.category, language=s.language)
-                    db.add(item)
-                    db.flush()
-                    for kind, ref, label in tagger.tag(i["title"]):
-                        db.add(models.LiveMention(item_id=item.id, kind=kind, ref=ref, label=label))
-                    added += 1
+                added = store(db, s, items, row.last_fetch_at, tagger)
                 row.items_total = (row.items_total or 0) + added
             db.commit()
             report[s.key] = {"status": status, "new_items": added}
