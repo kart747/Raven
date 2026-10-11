@@ -526,8 +526,9 @@ def test_member_news_searches_by_tagger_names_and_keeps_only_headlines_naming_th
     seen = dt.datetime(2026, 10, 11, 6, 0)
     items = [{"title": "Kapil Sibal argues in Supreme Court", "url": "https://a.in/1", "published_at": seen},
              {"title": "Senior advocate argues in Supreme Court", "url": "https://a.in/2", "published_at": seen}]
-    assert store(db, SOURCE, items, seen, t, require=("rs", "7")) == 1    # the article text matched; the headline didn't
-    assert store(db, SOURCE, items, seen, t, require=("rs", "7")) == 0    # already stored
+    names_sibal = lambda title, tags: ("rs", "7", "Kapil Sibal") in tags  # noqa: E731
+    assert store(db, SOURCE, items, seen, t, keep=names_sibal) == 1    # the article text matched; the headline didn't
+    assert store(db, SOURCE, items, seen, t, keep=names_sibal) == 0    # already stored
     db.commit()
     assert [(m.kind, m.ref) for m in db.query(models.LiveMention)] == [("rs", "7")]
 
@@ -621,3 +622,29 @@ def test_sitting_mlas_are_tagged_and_share_the_unique_name_rule():
     assert tags("Revanth Reddy Anumula reviews flood relief") == {("mla", "50")}
     assert tags("Rahul Gandhi in Wayanad") == {("mp", "1")}   # shared with an MLA (often the same person): the MP keeps it
     assert tags("Sunil Kumar resigns") == set()
+
+
+def test_people_in_headlines_keep_full_names_and_drop_places_and_organisations():
+    from app.live.names import clean, key, person_mentions
+    from app.live.tagger import Tagger
+    assert clean("Abhijeet Dipke's") == "Abhijeet Dipke"
+    assert clean("Shri C. P. Radhakrishnan") == "C P Radhakrishnan"
+    assert clean("ELON MUSK") == "Elon Musk"
+    assert clean("CEC Gyanesh Kumar") == "Gyanesh Kumar"
+    for not_a_person in ("Jantar Mantar", "Delhi Police", "Tamil Nadu", "MLA", "Dipke", "Trojan Horse", "Dilli Haat",
+                         "Madras HC"):
+        assert clean(not_a_person) is None, not_a_person
+    assert key("C. P. Radhakrishnan") == key("c p radhakrishnan")
+    t = Tagger(mlas=[(50, "Ys Jagan Mohan Reddy")], mps=[(1, "Rahul Gandhi")])
+    tags = t.tag("Rahul Gandhi meets Ys Jagan Mohan Reddy")
+    found = ["Rahul Gandhi", "Jagan Mohan Reddy", "Dhruv Rathee"]
+    # members keep their exact-match tags; only the others become "person" mentions
+    assert person_mentions(found, tags, t) == [("person", "dhruv rathee", "Dhruv Rathee")]
+
+
+def test_people_found_twice_are_matched_exactly_where_the_model_missed_them():
+    from app.live.names import KnownPeople, merge
+    known = KnownPeople(["Elon Musk", "Abhijeet Dipke"])
+    assert known.find("ELON MUSK ACCUSES AMBANI'S SUPPORTERS") == ["Elon Musk"]
+    assert known.find("Musk and Dipke") == []                          # full names only
+    assert merge(["Elon Musk"], known.find("Elon Musk meets Abhijeet Dipke")) == ["Elon Musk", "Abhijeet Dipke"]

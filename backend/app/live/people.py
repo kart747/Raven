@@ -91,7 +91,8 @@ def search(db, kind: str, ref: str) -> dict:
         return {"status": status, "new_items": 0}
 
     seen = now()
-    added = store(db, SOURCE, items, seen, tagger, require=(kind, ref)) if items else 0
+    names_member = lambda title, tags: any((k, r) == (kind, ref) for k, r, _ in tags)  # noqa: E731
+    added = store(db, SOURCE, items, seen, tagger, keep=names_member) if items else 0
     source = _source_row(db)
     source.last_fetch_at, source.last_status = seen, status
     source.consecutive_failures = 0 if status == "ok" else (source.consecutive_failures or 0) + 1
@@ -139,3 +140,49 @@ def refresh_one(kind: str, ref: str) -> dict:
         return {**result, "searched_at": searched.isoformat() + "Z" if searched else None}
     finally:
         db.close()
+
+
+SEARCH_SOURCE = BY_KEY["gdelt-search"]
+SEARCH_REFRESH_MINUTES = 60
+_searched: dict[str, datetime.datetime] = {}   # phrase -> when GDELT was last asked (per process)
+_search_lock = threading.Lock()
+
+
+def search_news(phrase: str) -> dict:
+    """Search GDELT for headlines containing a name anyone typed, and store those that contain it. The same phrase
+    is searched at most once an hour."""
+    from .tagger import normalise
+    ensure_schema()
+    phrase = " ".join(phrase.split())
+    wanted = normalise(phrase)
+    with _search_lock:
+        last = _searched.get(wanted)
+        if last and now() - last < datetime.timedelta(minutes=SEARCH_REFRESH_MINUTES):
+            return {"status": "fresh", "new_items": 0, "searched_at": last.isoformat() + "Z"}
+    status, items = fetch_gdelt({"query": query([phrase]), "mode": "artlist", "format": "json",
+                                 "maxrecords": "75", "timespan": "14d", "sort": "datedesc"})
+    if status != "ok":
+        return {"status": status, "new_items": 0, "searched_at": None}
+    seen = now()
+    tagger, _ = _members()
+    db = SessionLocal()
+    try:
+        contains = lambda title, tags: wanted in normalise(title)  # noqa: E731
+        added = store(db, SEARCH_SOURCE, items, seen, tagger, keep=contains) if items else 0
+        source = db.get(models.LiveSource, SEARCH_SOURCE.key)
+        if source is None:
+            source = models.LiveSource(key=SEARCH_SOURCE.key, name=SEARCH_SOURCE.name, category=SEARCH_SOURCE.category,
+                                       url=SEARCH_SOURCE.url, homepage=SEARCH_SOURCE.homepage,
+                                       language=SEARCH_SOURCE.language, consecutive_failures=0, items_total=0)
+            db.add(source)
+        source.last_fetch_at = source.last_ok_at = seen
+        source.last_status, source.consecutive_failures = status, 0
+        source.items_total = (source.items_total or 0) + added
+        db.commit()
+    finally:
+        db.close()
+    with _search_lock:
+        if len(_searched) > 5000:
+            _searched.clear()
+        _searched[wanted] = seen
+    return {"status": status, "new_items": added, "searched_at": seen.isoformat() + "Z"}

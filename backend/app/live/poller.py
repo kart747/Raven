@@ -20,13 +20,15 @@ import threading
 import time
 import urllib.parse
 import urllib.robotparser
+from typing import Callable
 
 import feedparser
 import requests
 
 from ..database import SessionLocal, ensure_schema
 from .. import models
-from .sources import BY_KEY, SOURCES, Source
+from . import names
+from .sources import BY_KEY, ON_DEMAND_KINDS, SOURCES, Source
 from .tagger import Tagger
 
 logger = logging.getLogger("raven.live")
@@ -248,19 +250,26 @@ def _published(item: dict, seen: datetime.datetime) -> tuple[datetime.datetime, 
 
 
 def store(db, s: Source, items: list[dict], seen: datetime.datetime, tagger: Tagger,
-          require: tuple[str, str] | None = None) -> int:
-    """Add the headlines not stored yet, with the entities they name. With `require` (kind, ref), keep only
-    headlines that name that entity. Returns how many were added; the caller commits."""
+          keep: Callable[[str, list], bool] | None = None) -> int:
+    """Add the headlines not stored yet, with the entities and people they name. With `keep(title, tags)`, store
+    only the headlines it accepts. Returns how many were added; the caller commits."""
     known = {u for (u,) in db.query(models.LiveItem.url).filter(models.LiveItem.url.in_([i["url"] for i in items]))}
     skip = re.compile(s.skip_titles, re.I) if s.skip_titles else None
-    added = 0
+    new = []
     for i in items:
         if i["url"] in known or (skip and skip.search(i["title"])):
             continue
         tags = tagger.tag(i["title"])
-        if require and not any((kind, ref) == require for kind, ref, _ in tags):
+        if keep and not keep(i["title"], tags):
             continue
         known.add(i["url"])
+        new.append((i, tags))
+    people = names.detect([i["title"] for i, _ in new]) if s.language == "en" and new else [[] for _ in new]
+    known = names.KnownPeople.from_db(db) if s.language == "en" and new else None
+    for (i, tags), found in zip(new, people):
+        if known:
+            found = names.merge(found, known.find(i["title"]))
+        tags = tags + names.person_mentions(found, tags, tagger)
         published, estimated = _published(i, seen)
         item = models.LiveItem(source_key=s.key, url=i["url"], title=i["title"], published_at=published,
                                fetched_at=seen, time_estimated=estimated,
@@ -270,8 +279,7 @@ def store(db, s: Source, items: list[dict], seen: datetime.datetime, tagger: Tag
         db.flush()
         for kind, ref, label in tags:
             db.add(models.LiveMention(item_id=item.id, kind=kind, ref=ref, label=label))
-        added += 1
-    return added
+    return len(new)
 
 
 def poll(force: bool = False, only: list[str] | None = None) -> dict:
@@ -293,8 +301,8 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
         db.commit()
         rows = {r.key: r for r in db.query(models.LiveSource)}
 
-        due = [s for s in SOURCES if s.kind != "gdelt-people" and (not only or s.key in only)
-               and (force or _due(rows[s.key], s))]   # people searches run from live/people.py
+        due = [s for s in SOURCES if s.kind not in ON_DEMAND_KINDS and (not only or s.key in only)
+               and (force or _due(rows[s.key], s))]   # searches run from live/people.py
         validators = {s.key: (rows[s.key].etag, rows[s.key].last_modified) for s in due}
         by_host: dict[str, list[Source]] = {}
         for s in due:   # one request at a time per publisher; different publishers in parallel
@@ -343,8 +351,20 @@ def retag() -> dict:
         tagger = Tagger.from_db(db)
         db.query(models.LiveMention).delete(synchronize_session=False)
         n, genres = 0, {}
-        for item in db.query(models.LiveItem):
-            for kind, ref, label in tagger.tag(item.title):
+        items = db.query(models.LiveItem).all()
+        english = [i for i in items if i.language == "en"]
+        people = dict(zip((i.id for i in english), names.detect([i.title for i in english])))
+        # Names the model found in two or more headlines are then matched exactly in all of them
+        counts = {}
+        for found in people.values():
+            for name in found:
+                counts.setdefault(names.key(name), [name, 0])[1] += 1
+        known = names.KnownPeople([name for name, n in counts.values() if n >= 2])
+        for item in english:
+            people[item.id] = names.merge(people[item.id], known.find(item.title))
+        for item in items:
+            tags = tagger.tag(item.title)
+            for kind, ref, label in tags + names.person_mentions(people.get(item.id, []), tags, tagger):
                 db.add(models.LiveMention(item_id=item.id, kind=kind, ref=ref, label=label))
                 n += 1
             item.genre = genre(BY_KEY.get(item.source_key) or Source("", "", "", "", ""), item.url, item.title)

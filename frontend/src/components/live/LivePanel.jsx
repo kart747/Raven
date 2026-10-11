@@ -8,6 +8,7 @@ import Spinner from '../ui/Spinner';
 import EmbedButton from '../ui/EmbedButton';
 import GenreBadge, { headlineClass } from './Genre';
 import MentionChips from './MentionChips';
+import NewsSearch from './NewsSearch';
 import TopStories from './TopStories';
 
 const CATEGORIES = [
@@ -19,10 +20,13 @@ const LANGUAGES = [
   ['', 'All'], ['hi', 'हिन्दी'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી'], ['pa', 'ਪੰਜਾਬੀ'], ['bn', 'বাংলা'],
   ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'],
 ];
-const KIND_LABEL = { mp: 'Lok Sabha MPs', rs: 'Rajya Sabha members', mla: 'MLAs', party: 'Parties', purchaser: 'Bond purchasers', state: 'States' };
+const KIND_LABEL = { party: 'Parties', purchaser: 'Bond purchasers', state: 'States' };
+const PERSON_KIND = { mp: 'MP', rs: 'RS', mla: 'MLA' };
 
 /** Headlines from public feeds as they arrive, linked to Raven's people, parties, companies and states. */
-export default function LivePanel({ onOpenEntity, compact = false }) {
+export default function LivePanel({ onOpenEntity: openProfile, compact = false }) {
+  const [search, setSearch] = useState('');      // "news about anyone"
+  const [searchInput, setSearchInput] = useState('');
   const [category, setCategory] = useState('');
   const [language, setLanguage] = useState('');
   const [view, setView] = useState('stories');
@@ -34,6 +38,12 @@ export default function LivePanel({ onOpenEntity, compact = false }) {
   const { data: trending } = useLiveTrending(24);
   const { data: sources = [] } = useLiveSources();
   const client = useQueryClient();
+
+  // People found automatically have no profile: show their news instead
+  const onOpenEntity = (m) => {
+    if (m.kind === 'person') { setSearch(m.label); setSearchInput(m.label); } else openProfile(m);
+  };
+  const runSearch = (e) => { e.preventDefault(); setSearch(searchInput.trim().length >= 3 ? searchInput.trim() : ''); };
 
   const base = data?.data || [];
   const latestId = data?.latest_id || 0;
@@ -98,6 +108,17 @@ export default function LivePanel({ onOpenEntity, compact = false }) {
           </div>
         </div>
 
+        <form onSubmit={runSearch} className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+          <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Latest news about anyone: a politician, minister, actor, company… (Enter)"
+            className="w-full pl-9 pr-3 py-2 bg-slate-900/60 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-cyan-500/50" />
+        </form>
+
+        {search ? (
+          <NewsSearch query={search} onOpenEntity={onOpenEntity} onClear={() => { setSearch(''); setSearchInput(''); }} />
+        ) : (
+        <>
         <div className="flex gap-1">
           {[['stories', 'Top stories'], ['latest', 'Latest']].map(([id, label]) => (
             <button key={id} onClick={() => { setView(id); setLanguage(''); setCategory(''); }}
@@ -172,16 +193,34 @@ export default function LivePanel({ onOpenEntity, compact = false }) {
           </div>
           </>
         )}
+        </>
+        )}
       </div>
 
       {!compact && (
         <div className="flex flex-col gap-6">
           <div className="glass-panel rounded-2xl p-5 border border-slate-900">
-            <h3 className="text-sm font-bold text-white">Named most in the last 24 hours</h3>
-            <p className="text-[10px] text-slate-500 mb-3">
-              {trending ? `${trending.headlines.toLocaleString('en-IN')} news headlines; opinion not counted. ` : ''}Being named is not an indication of anything else.
+            <h3 className="text-sm font-bold text-white">People in the news, last 24 hours</h3>
+            <p className="text-[10px] text-slate-500 mb-2">
+              {trending ? `${trending.headlines.toLocaleString('en-IN')} news headlines; opinion not counted. ` : ''}
+              MPs and MLAs open their profile; anyone else opens their news. Names other than MPs and MLAs are found
+              automatically in English headlines and can be wrong. Being named is not an indication of anything else.
             </p>
-            {trending && Object.entries(trending.trending).map(([kind, rows]) => rows.length > 0 && (
+            <div className="mb-4">
+              {(trending?.people || []).map((r) => (
+                <button key={`${r.kind}-${r.ref}`} onClick={() => onOpenEntity({ kind: r.kind, ref: r.ref, label: r.label })}
+                  title={r.kind === 'person' ? `Named by ${r.publishers} publishers` : 'Open profile'}
+                  className="w-full flex justify-between gap-2 text-xs py-0.5 hover:text-cyan-300 text-slate-200">
+                  <span className="truncate text-left">
+                    {r.label}
+                    {PERSON_KIND[r.kind] && <span className="ml-1.5 text-[9px] font-bold text-cyan-500">{PERSON_KIND[r.kind]}</span>}
+                  </span>
+                  <span className="text-slate-500 tabular-nums">{r.headlines}</span>
+                </button>
+              ))}
+            </div>
+            <h3 className="text-sm font-bold text-white mb-2">Also named most</h3>
+            {trending && Object.entries(trending.trending).filter(([kind]) => KIND_LABEL[kind]).map(([kind, rows]) => rows.length > 0 && (
               <div key={kind} className="mb-3">
                 <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">{KIND_LABEL[kind]}</div>
                 {rows.map((r) => (

@@ -32,7 +32,7 @@ services:
       - ./cvrajeesh_repo:/srv/cvrajeesh_repo:ro
       - ./fcra_repo:/srv/fcra_repo:ro
       - ./backend/data_cache:/srv/backend/data_cache
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--timeout-graceful-shutdown", "5"]
     depends_on:
       db:
         condition: service_healthy

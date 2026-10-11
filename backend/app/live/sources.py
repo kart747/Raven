@@ -17,7 +17,7 @@ class Source:
     category: str               # one of CATEGORIES
     homepage: str
     language: str = "en"
-    kind: str = "rss"           # rss | gdelt | gdelt-people
+    kind: str = "rss"           # rss | gdelt | gdelt-people | gdelt-search (the last two: searches, not polled)
     min_interval_minutes: int = 10
     # Some government firewalls reject user-agents containing a contact URL; we still identify as Raven
     user_agent: str | None = None
@@ -163,7 +163,12 @@ SOURCES = [
     # Only headlines that name the member are kept. Shares GDELT's rate limit with the source above.
     Source("gdelt-people", "GDELT: headlines naming MPs", "https://api.gdeltproject.org/api/v2/doc/doc", "global",
            "https://www.gdeltproject.org", kind="gdelt-people", min_interval_minutes=2),
+    # Searches anyone types into the Live search box (see live/people.py search_news); only headlines that contain
+    # the searched name are kept
+    Source("gdelt-search", "GDELT: news searches", "https://api.gdeltproject.org/api/v2/doc/doc", "global",
+           "https://www.gdeltproject.org", kind="gdelt-search"),
 ]
+ON_DEMAND_KINDS = ("gdelt-people", "gdelt-search")
 
 BY_KEY = {s.key: s for s in SOURCES}
 CATEGORIES = ["government", "politics", "national", "states", "courts", "factcheck", "languages", "global", "opinion", "party"]

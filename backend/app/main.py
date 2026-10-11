@@ -13,6 +13,7 @@ import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from io import StringIO
+from urllib.parse import urlsplit
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -1339,8 +1340,12 @@ def _live_dicts(db, items):
         for m in db.query(models.LiveMention).filter(models.LiveMention.item_id.in_(ids)):
             mentions.setdefault(m.item_id, []).append({"kind": m.kind, "ref": m.ref, "label": m.label})
     names = dict(db.query(models.LiveSource.key, models.LiveSource.name))
+    def source(i):   # GDELT finds articles on many sites: name the site, not GDELT
+        if i.source_key.startswith("gdelt"):
+            return urlsplit(i.url).netloc.removeprefix("www.") + " (via GDELT)"
+        return names.get(i.source_key, i.source_key)
     return [{
-        "id": i.id, "title": i.title, "url": i.url, "source_key": i.source_key, "source": names.get(i.source_key, i.source_key),
+        "id": i.id, "title": i.title, "url": i.url, "source_key": i.source_key, "source": source(i),
         "category": i.category, "language": i.language,
         "published_at": i.published_at.isoformat() + "Z", "time_estimated": bool(i.time_estimated),
         "date_only": bool(i.date_only), "genre": i.genre, "mentions": mentions.get(i.id, []),
@@ -1368,7 +1373,7 @@ def _live_query(db, category=None, source=None, kind=None, ref=None, q=None, lan
 @app.get("/api/v1/live")
 def read_live(
     category: Optional[str] = Query(None), source: Optional[str] = Query(None),
-    kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|party|purchaser|state)$"), ref: Optional[str] = Query(None),
+    kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|person|party|purchaser|state)$"), ref: Optional[str] = Query(None),
     q: Optional[str] = Query(None, max_length=100), language: Optional[str] = Query(None, max_length=5),
     before_id: Optional[int] = Query(None), limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -1390,7 +1395,7 @@ def read_live(
 def read_live_rss(
     request: Request,
     category: Optional[str] = Query(None), source: Optional[str] = Query(None),
-    kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|party|purchaser|state)$"), ref: Optional[str] = Query(None),
+    kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|person|party|purchaser|state)$"), ref: Optional[str] = Query(None),
     q: Optional[str] = Query(None, max_length=100), language: Optional[str] = Query(None, max_length=5),
     db: Session = Depends(get_db),
 ):
@@ -1519,25 +1524,51 @@ def read_live_sources(db: Session = Depends(get_db)):
 
 @app.get("/api/v1/live/trending")
 def read_live_trending(hours: int = Query(24, ge=1, le=24 * 14), per_kind: int = Query(8, ge=1, le=30),
-                       db: Session = Depends(get_db)):
-    """Raven entities named most often in headlines over the last N hours."""
+                       people_limit: int = Query(15, ge=1, le=50), db: Session = Depends(get_db)):
+    """Raven entities, and anyone else, named most often in news headlines over the last N hours. `people` ranks
+    members of Parliament and MLAs (exact name links) together with other people (detected automatically and
+    listed only when two or more publishers named them)."""
+    from urllib.parse import urlsplit
     since = datetime.datetime.utcnow() - datetime.timedelta(hours=hours)
     M, L = models.LiveMention, models.LiveItem
     n = func.count(func.distinct(M.item_id))
-    rows = db.query(M.kind, M.ref, M.label, n).join(L, L.id == M.item_id).filter(L.published_at >= since, L.genre.is_(None))\
-        .group_by(M.kind, M.ref, M.label).order_by(desc(n)).all()
-    out = {"mp": [], "rs": [], "mla": [], "party": [], "purchaser": [], "state": []}
+    news = (L.published_at >= since, L.genre.is_(None))
+    rows = db.query(M.kind, M.ref, func.max(M.label), n).join(L, L.id == M.item_id).filter(*news)\
+        .group_by(M.kind, M.ref).order_by(desc(n)).all()
+    publishers = defaultdict(set)   # GDELT items come from many publishers: count the sites the links point to
+    for ref, url in db.query(M.ref, L.url).join(L, L.id == M.item_id).filter(M.kind == "person", *news):
+        publishers[ref].add(urlsplit(url).netloc.removeprefix("www."))
+    out = {"mp": [], "rs": [], "mla": [], "person": [], "party": [], "purchaser": [], "state": []}
+    people = []
     for kind, ref, label, count in rows:
+        if kind == "person" and len(publishers[ref]) < 2:
+            continue
+        row = {"ref": ref, "label": label, "headlines": count}
+        if kind == "person":
+            row["publishers"] = len(publishers[ref])
         if len(out[kind]) < per_kind:
-            out[kind].append({"ref": ref, "label": label, "headlines": count})
-    total = db.query(func.count(L.id)).filter(L.published_at >= since, L.genre.is_(None)).scalar()
-    return {"hours": hours, "headlines": total, "trending": out,
+            out[kind].append(row)
+        if kind in ("mp", "rs", "mla", "person") and len(people) < people_limit:
+            people.append({"kind": kind, **row})
+    total = db.query(func.count(L.id)).filter(*news).scalar()
+    return {"hours": hours, "headlines": total, "trending": out, "people": people,
             "note": "Counts of news headlines that name the entity exactly; opinion pieces and party publications are not "
-                    "counted. Being named is not an indication of anything else."}
+                    "counted. Being named is not an indication of anything else.",
+            "people_note": "MPs, Rajya Sabha members and MLAs are exact name matches. Other people are detected "
+                           "automatically in English headlines and can include errors; each is shown only when two or "
+                           "more publishers named them."}
+
+
+@app.post("/api/v1/live/search-news")
+async def search_live_news(q: str = Query(..., min_length=3, max_length=60, pattern=r'^[^"()\[\]{}<>:;=*]+$')):
+    """Search GDELT now for headlines containing this name or phrase (at most once an hour per phrase). Read the
+    results with /api/v1/live?q=..."""
+    from .live.people import search_news
+    return await asyncio.to_thread(search_news, q)
 
 
 @app.get("/api/v1/live/entity")
-def read_live_entity(kind: str = Query(..., pattern="^(mp|rs|mla|party|purchaser|state)$"), ref: str = Query(...),
+def read_live_entity(kind: str = Query(..., pattern="^(mp|rs|mla|person|party|purchaser|state)$"), ref: str = Query(...),
                      db: Session = Depends(get_db)):
     """How often news headlines named one entity lately, its rank among entities of that kind, and which
     publishers named it. Opinion pieces and party publications are counted separately."""

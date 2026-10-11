@@ -162,6 +162,23 @@ export function useMemberNewsSearch(kind, ref) {
   });
 }
 
+/** Asks the API to search GDELT now for headlines containing a name anyone typed (at most hourly per name),
+ * then reloads headlines if any were added. Read the results with useLive({ q }). */
+export function useNewsSearch(q) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ['news-search', q],
+    enabled: q.trim().length >= 3,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const result = await apiPost('/api/v1/live/search-news', { q });
+      if (result.new_items > 0) queryClient.invalidateQueries({ queryKey: ['live'] });
+      return result;
+    },
+  });
+}
+
 export const useLiveEntity = (kind, ref) =>
   useQuery({ queryKey: ['live-entity', kind, ref], queryFn: () => apiGet('/api/v1/live/entity', { kind, ref }), refetchInterval: 5 * 60 * 1000 });
 
