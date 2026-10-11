@@ -553,3 +553,45 @@ def test_member_news_search_leaves_a_rate_limited_member_due(tmp_path, monkeypat
     person = db.get(models.LivePersonFetch, ("rs", "7"))
     assert person.last_fetch_at and person.items_total == 1
     assert db.get(models.LiveSource, "gdelt-people").items_total == 1
+
+
+def test_unreadable_robots_txt_is_not_reported_as_disallowed_and_is_retried_soon(monkeypatch):
+    import requests
+    from app.live import poller
+    poller._robots.clear()
+    calls = []
+
+    def offline(url, **kw):
+        calls.append(url)
+        raise requests.ConnectionError("network down")
+    monkeypatch.setattr(poller.requests, "get", offline)
+    assert poller.robots_status("https://example.org/feed", "Raven") == "robots-unreachable"
+    assert poller.robots_status("https://example.org/other", "Raven") == "robots-unreachable" and len(calls) == 1   # cached
+    clock = poller.time.time() + poller.ROBOTS_RETRY + 1
+    monkeypatch.setattr(poller.time, "time", lambda: clock)
+
+    class Reply:
+        status_code, text = 200, "User-agent: *\nDisallow: /private/\n"
+    monkeypatch.setattr(poller.requests, "get", lambda url, **kw: Reply())
+    assert poller.robots_status("https://example.org/feed", "Raven") == "allowed"              # retried after 10 min
+    assert poller.robots_status("https://example.org/private/x", "Raven") == "robots-disallowed"
+    poller._robots.clear()
+
+
+def test_rss_fetch_sends_conditional_headers_and_parses(monkeypatch):
+    from app.live import poller
+    from app.live.sources import BY_KEY
+    monkeypatch.setattr(poller, "robots_status", lambda url, agent: "allowed")
+    sent = {}
+
+    class Reply:
+        status_code, headers = 200, {"ETag": "e2"}
+        content = b"<rss><channel><item><title>A</title><link>https://x.in/a</link></item></channel></rss>"
+
+    def get(url, params=None, headers=None, timeout=None):
+        sent.update(headers)
+        return Reply()
+    monkeypatch.setattr(poller.requests, "get", get)
+    status, items, etag, _ = poller.fetch(BY_KEY["thehindu-national"], etag="e1")
+    assert status == "ok" and [i["url"] for i in items] == ["https://x.in/a"] and etag == "e2"
+    assert sent["If-None-Match"] == "e1" and sent["User-Agent"].startswith("Raven")

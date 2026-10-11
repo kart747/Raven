@@ -307,7 +307,7 @@ class LiveSource(Base):
     language = Column(String, nullable=True)
     last_fetch_at = Column(DateTime, nullable=True)
     last_ok_at = Column(DateTime, nullable=True)
-    last_status = Column(String, nullable=True)      # ok | not-modified | robots-disallowed | http-403 | error: ...
+    last_status = Column(String, nullable=True)      # ok | not-modified | robots-disallowed | robots-unreachable | http-403 | error: ...
     consecutive_failures = Column(Integer, nullable=False, default=0)
     etag = Column(String, nullable=True)
     last_modified = Column(String, nullable=True)

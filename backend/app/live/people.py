@@ -94,7 +94,7 @@ def search(db, kind: str, ref: str) -> dict:
     if status == "ok":
         source.last_ok_at = seen
     source.items_total = (source.items_total or 0) + added
-    if status == "http-429":          # GDELT is pausing us (see poller.fetch_gdelt): the member is still due
+    if status in ("http-429", "robots-unreachable"):   # GDELT pausing us, or our network down: still due
         db.commit()
         return {"status": status, "new_items": 0}
     person.last_fetch_at, person.last_status = seen, status

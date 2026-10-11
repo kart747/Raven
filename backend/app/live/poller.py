@@ -1,7 +1,8 @@
 """
 Polite poller for the live sources.
 
-- robots.txt is checked (and cached for a day) before every fetch; disallowed sources are skipped
+- robots.txt is checked (and cached for a day) before every fetch; disallowed sources are skipped, and while a
+  robots.txt cannot be read the source is skipped and the robots.txt retried after 10 minutes
 - conditional requests (ETag / Last-Modified) so unchanged feeds cost the publisher almost nothing
 - each source has a minimum interval; failures back off exponentially (up to 6 hours)
 - publishers are fetched in parallel, each one's feeds one after another; results are stored by one thread
@@ -47,11 +48,16 @@ def clean_url(url: str) -> str:
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc.lower(), parts.path, urllib.parse.urlencode(query), ""))
 
 
-def robots_allows(url: str, agent: str) -> bool:
+ROBOTS_TTL = 86400            # a robots.txt we read is trusted for a day
+ROBOTS_RETRY = 600            # one we could not read is tried again after 10 minutes
+
+
+def robots_status(url: str, agent: str) -> str:
+    """'allowed', 'robots-disallowed', or 'robots-unreachable' (robots.txt could not be read: skip, and retry soon)."""
     host = urllib.parse.urlsplit(url)
     origin = f"{host.scheme}://{host.netloc}"
     cached = _robots.get(origin)
-    if not cached or time.time() - cached[0] > 86400:
+    if not cached or time.time() - cached[0] > (ROBOTS_TTL if cached[1] else ROBOTS_RETRY):
         parser = urllib.robotparser.RobotFileParser()
         try:
             r = requests.get(f"{origin}/robots.txt", headers={"User-Agent": agent}, timeout=TIMEOUT)
@@ -63,7 +69,9 @@ def robots_allows(url: str, agent: str) -> bool:
             parser = None
         _robots[origin] = cached = (time.time(), parser)
     parser = cached[1]
-    return bool(parser) and parser.can_fetch(agent, url)
+    if parser is None:
+        return "robots-unreachable"
+    return "allowed" if parser.can_fetch(agent, url) else "robots-disallowed"
 
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -164,8 +172,9 @@ def gdelt_slot(wait: float = 30) -> bool:
 def fetch_gdelt(params: dict, agent: str = USER_AGENT) -> tuple[str, list[dict]]:
     """(status, items) for one GDELT DOC API query, taking a turn at the shared rate limit."""
     global _gdelt_paused_until
-    if not robots_allows(GDELT_URL, agent):
-        return "robots-disallowed", []
+    robots = robots_status(GDELT_URL, agent)
+    if robots != "allowed":
+        return robots, []
     if not gdelt_slot():
         return "paused: GDELT rate limit", []
     r = requests.get(GDELT_URL, params=params, headers={"User-Agent": agent}, timeout=TIMEOUT)
@@ -182,11 +191,13 @@ def fetch_gdelt(params: dict, agent: str = USER_AGENT) -> tuple[str, list[dict]]
 def fetch(source: Source, etag: str | None = None, last_modified: str | None = None) -> tuple[str, list[dict], str | None, str | None]:
     """(status, items, etag, last_modified). Touches no database state, so sources can be fetched in parallel."""
     agent = source.user_agent or USER_AGENT
-    if not robots_allows(source.url, agent):
-        return "robots-disallowed", [], etag, last_modified
+    robots = robots_status(source.url, agent)
+    if robots != "allowed":
+        return robots, [], etag, last_modified
     if source.kind == "gdelt":
         status, items = fetch_gdelt(source.params, agent)
         return status, items, etag, last_modified
+    headers = {"User-Agent": agent}
     if etag:
         headers["If-None-Match"] = etag
     if last_modified:
@@ -283,7 +294,8 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
             row.last_fetch_at, row.last_status = now(), status
             row.etag, row.last_modified = etag, last_modified
             ok = status in ("ok", "not-modified")
-            row.consecutive_failures = 0 if ok else (row.consecutive_failures or 0) + 1
+            if status != "robots-unreachable":   # usually our own network; robots.txt is retried in 10 minutes anyway
+                row.consecutive_failures = 0 if ok else (row.consecutive_failures or 0) + 1
             if ok:
                 row.last_ok_at = row.last_fetch_at
             added = 0
