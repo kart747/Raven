@@ -4,6 +4,8 @@ import { apiUrl } from '../api';
 import { num } from '../lib/format';
 import { useDebounced, useMpActivity, useMpActivityStats } from '../lib/queries';
 import { STATES } from '../lib/states';
+import BillsExplorer from './BillsExplorer';
+import LatestInParliament from './LatestInParliament';
 import QuestionsExplorer from './QuestionsExplorer';
 import ParliamentNews from './live/ParliamentNews';
 import Pagination from './ui/Pagination';
@@ -91,19 +93,23 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
       <div>
         <h1 className="font-serif text-[28px] sm:text-[32px] font-semibold text-ink leading-tight">Parliament</h1>
         <p className="mt-2 text-[14px] text-muted max-w-3xl">
-          What the news says about Parliament today; attendance, debates, questions and private member bills for every
-          member of the 18th Lok Sabha; every Lok Sabha question since 2009; and the sitting members of the Rajya Sabha.
-          The activity and question records come from sansad.in via the Vonter dataset, whose latest update runs to
-          December 2024.
+          The latest session of both houses and what the news says about Parliament today; every bill since June 2024;
+          attendance, debates and private member bills for every member of the 18th Lok Sabha; every question asked in
+          either house since 2009; and the sitting members of the Rajya Sabha. Questions of the current Lok Sabha, Rajya
+          Sabha questions, bills and session dates are read directly from sansad.in. Attendance and debate counts come
+          from sansad.in via the Vonter dataset, as do Lok Sabha questions before 2024.
         </p>
       </div>
 
-      <DataEndsNotice id="questions" title="Lok Sabha attendance, debates, bills and questions in Raven end on">
-        They come from the Vonter dataset, built from sansad.in, and its latest update stops there. Sittings and questions
-        after that date are not shown yet. “Parliament in the news” below is current.
-      </DataEndsNotice>
+      <LatestInParliament onOpenEntity={onOpenEntity}
+        onShowBills={() => document.getElementById('bills')?.scrollIntoView({ behavior: 'smooth' })} />
 
       <ParliamentNews onOpenEntity={onOpenEntity} />
+
+      <DataEndsNotice id="mp_activity" title="Attendance and debate counts below come from the Vonter dataset, whose records end on">
+        Sittings after that are not counted yet. Questions, bills and session dates elsewhere on this page are read
+        directly from sansad.in and are current.
+      </DataEndsNotice>
 
       {statsError ? <ErrorNote onRetry={refetchStats}>Could not load the activity figures.</ErrorNote> : !stats ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-rule py-5" aria-busy="true">
@@ -200,7 +206,9 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
         <SourceNote ids={['mp_activity']} />
       </Panel>
 
-      <QuestionsExplorer />
+      <BillsExplorer onOpenEntity={onOpenEntity} />
+
+      <QuestionsExplorer onOpenEntity={onOpenEntity} />
     </div>
   );
 }
