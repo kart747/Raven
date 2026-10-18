@@ -87,10 +87,3 @@ export function SheetFigures({ items }) {
 
 /** Rows of a list inside a profile: one line, optional detail, value on the right. */
 export const SHEET_ROW = 'w-full flex items-baseline justify-between gap-3 py-2 border-b border-rule last:border-0 text-[13px] text-left';
-
-/** Chart styling shared by profile charts */
-export const CHART_AXIS = { fill: 'rgb(var(--c-muted))', fontSize: 12 };
-export function ChartTip({ active, payload, render }) {
-  if (!active || !payload?.length) return null;
-  return <div className="panel rounded-lg px-3 py-2 text-[12px] shadow-2xl">{render(payload[0].payload)}</div>;
-}

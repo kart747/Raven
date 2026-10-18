@@ -73,8 +73,8 @@ export function ErrorNote({ onRetry, children = 'Could not load this. The Raven 
 }
 
 /** Grey placeholder shaped like the content that is loading. */
-export function Skeleton({ className = '' }) {
-  return <div className={`skeleton rounded ${className}`} aria-hidden="true" />;
+export function Skeleton({ className = '', style }) {
+  return <div className={`skeleton rounded ${className}`} style={style} aria-hidden="true" />;
 }
 
 /** Rows of placeholder lines for a loading table or list. */

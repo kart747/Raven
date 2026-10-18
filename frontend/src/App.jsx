@@ -1,19 +1,15 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Moon, Search, Sun, WifiOff } from 'lucide-react';
-import DashboardStats from './components/DashboardStats';
-import IndiaMap from './components/IndiaMap';
 import useHashParams from './lib/useHashParams';
 import { LANGS, LangContext, translate } from './lib/i18n';
-import LiveTicker from './components/dashboard/LiveTicker';
-import BondFlows from './components/dashboard/BondFlows';
-import KeyFacts from './components/dashboard/KeyFacts';
-import StateDossier from './components/dashboard/StateDossier';
-import { useApiStatus, useCandidateStateSummary, useDashboardStats, useNgoStateTotals } from './lib/queries';
+import { useApiStatus } from './lib/queries';
 import { useTheme } from './lib/theme';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { API_BASE } from './api';
 
 // Tabs and profile windows load on demand to keep the first page light
+const Overview = lazy(() => import('./components/Overview'));
+const Embed = lazy(() => import('./components/Embed'));
 const DonationsTable = lazy(() => import('./components/DonationsTable'));
 const CandidatesTable = lazy(() => import('./components/CandidatesTable'));
 const NgosTracker = lazy(() => import('./components/NgosTracker'));
@@ -27,21 +23,12 @@ const RajyaSabhaProfile = lazy(() => import('./components/RajyaSabhaProfile'));
 const RajyaSabhaMembers = lazy(() => import('./components/RajyaSabhaMembers'));
 const NgoDetailModal = lazy(() => import('./components/ngos/NgoDetailModal'));
 const SearchPalette = lazy(() => import('./components/SearchPalette'));
-const SeatMap = lazy(() => import('./components/SeatMap'));
 const PartyScoreboard = lazy(() => import('./components/PartyScoreboard'));
 const AssetGrowth = lazy(() => import('./components/AssetGrowth'));
 const CandidateProfile = lazy(() => import('./components/CandidateProfile'));
 const LivePanel = lazy(() => import('./components/live/LivePanel'));
 
-// Widgets available at #embed=<id> for use in <iframe>s
-const EMBEDS = {
-  flows: (p) => <BondFlows onOpenDonor={p.onOpenDonor} onOpenParty={p.onOpenParty} />,
-  facts: (p) => <KeyFacts onNavigate={p.onNavigate} />,
-  map: (p) => <IndiaMap selectedState={null} onSelectState={p.onSelectState}
-    lsSummary={p.lsSummary} vsSummary={p.vsSummary} ngoTotals={p.ngoTotals} />,
-  seats: (p) => <Suspense fallback={null}><SeatMap onOpenMp={p.onOpenMp} /></Suspense>,
-  live: (p) => <Suspense fallback={null}><LivePanel compact onOpenEntity={p.onOpenEntity} /></Suspense>,
-};
+const EMBED_IDS = ['flows', 'facts', 'map', 'seats', 'live'];   // widgets for <iframe>s at #embed=<id>
 
 const TABS = ['dashboard', 'live', 'parties', 'donations', 'candidates', 'ngos', 'legislative', 'brief', 'sources'];
 
@@ -69,8 +56,6 @@ export default function App() {
   const mpId = hash.mp ? Number(hash.mp) : null;
   const candidateId = hash.cand ? Number(hash.cand) : null;
   const rsId = hash.rs ? Number(hash.rs) : null;
-  const setActiveTab = (tab) => setHash({ tab: tab === 'dashboard' ? null : tab });
-  const setSelectedState = (state) => setHash({ state });
   const setDonorId = (id) => setHash({ donor: id });
   const setNgoId = (id) => setHash({ ngo: id });
   const setPartyId = (id) => setHash({ party: id });
@@ -100,28 +85,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useDashboardStats();
-  const { data: stateStats = {} } = useCandidateStateSummary();
-  const { data: mlaStats = {} } = useCandidateStateSummary('Vidhan Sabha');
-  const { data: ngoTotals = {} } = useNgoStateTotals();
-
-  if (EMBEDS[embed]) {
-    // Embed mode: one widget, a credit line, links open the full site
-    const open = (patch) => window.open(`${window.location.pathname}#${new URLSearchParams(
-      Object.entries(patch).filter(([, v]) => v != null)).toString()}`, '_blank', 'noopener');
+  if (EMBED_IDS.includes(embed)) {
     return (
       <LangContext.Provider value={lang}>
-        <div className="min-h-screen bg-page text-ink-2 p-3 flex flex-col gap-2">
-          {EMBEDS[embed]({
-            onOpenDonor: (donor) => open({ donor }), onOpenParty: (party) => open({ party }), onOpenMp: (mp) => open({ mp }),
-            onOpenEntity: ({ kind, ref }) => open(kind === 'state' ? { state: ref } : { [{ mp: 'mp', party: 'party', purchaser: 'donor' }[kind]]: ref }),
-            onNavigate: (link) => open(link), onSelectState: (state) => open({ state }),
-            lsSummary: stateStats, vsSummary: mlaStats, ngoTotals,
-          })}
-          <a href={window.location.pathname} target="_blank" rel="noopener noreferrer" className="text-[12px] text-muted hover:text-ink">
-            Source: Raven, open public-records data on Indian politics · {window.location.host}
-          </a>
-        </div>
+        <Suspense fallback={null}><Embed id={embed} /></Suspense>
       </LangContext.Provider>
     );
   }
@@ -189,41 +156,11 @@ export default function App() {
 
       <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <ErrorBoundary resetKey={activeTab}>
-        {activeTab === 'dashboard' && (
-          <div className="flex flex-col gap-8">
-            <div>
-              <h1 className="font-serif text-[28px] sm:text-[36px] leading-tight font-semibold text-ink max-w-4xl">
-                Follow the money in Indian politics.
-              </h1>
-              <p className="mt-2 text-[14px] text-muted max-w-3xl">
-                <strong className="font-semibold text-ink-2">{t('notice.title')}</strong> {t('notice.body')}{' '}
-                <button onClick={() => setActiveTab('sources')} className="link">Sources and data quality</button>
-              </p>
-            </div>
-            <DashboardStats stats={stats} loading={statsLoading} error={statsError} onRetry={refetchStats} onOpenDonor={setDonorId} onOpenParty={setPartyId}
-              facts={<KeyFacts onNavigate={(link) => setHash(link)} />} />
-            <BondFlows onOpenDonor={setDonorId} onOpenParty={setPartyId} />
-            <LiveTicker onOpenLive={() => setActiveTab('live')} />
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-7">
-                {hash.map === 'seats' ? (
-                  <Suspense fallback={<div className="panel rounded-2xl min-h-[480px]" />}>
-                    <SeatMap onOpenMp={setMpId} onShowStates={() => setHash({ map: null })} />
-                  </Suspense>
-                ) : (
-                  <IndiaMap selectedState={selectedState} onSelectState={setSelectedState}
-                    lsSummary={stateStats} vsSummary={mlaStats} ngoTotals={ngoTotals} onShowSeats={() => setHash({ map: 'seats' })} />
-                )}
-              </div>
-              <div className="lg:col-span-5">
-                <StateDossier state={selectedState} candidateSummary={stateStats[selectedState]} onOpenMp={setMpId} onOpenCandidate={setCandidateId}
-                  onOpenRs={setRsId} />
-              </div>
-            </div>
-          </div>
-        )}
-
         <Suspense fallback={<TabFallback />}>
+        {activeTab === 'dashboard' && (
+          <Overview hash={hash} setHash={setHash} selectedState={selectedState}
+            open={{ donor: setDonorId, party: setPartyId, mp: setMpId, candidate: setCandidateId, rs: setRsId }} />
+        )}
         {activeTab === 'live' && <LivePanel onOpenEntity={openEntity} />}
         {activeTab === 'parties' && <PartyScoreboard onOpenParty={setPartyId} />}
         {activeTab === 'donations' && <DonationsTable onOpenDonor={setDonorId} />}

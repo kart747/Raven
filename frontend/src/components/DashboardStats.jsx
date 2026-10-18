@@ -1,9 +1,7 @@
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { axisCrore, fiscalYear, formatCrore, num, pct } from '../lib/format';
+import { fiscalYear, formatCrore, num, pct } from '../lib/format';
 import { partyColour } from '../lib/parties';
+import ColumnChart from './ui/ColumnChart';
 import { ErrorNote, Panel, PanelHeader, Skeleton } from './ui/Panel';
-
-const AXIS = { fill: 'rgb(var(--c-muted))', fontSize: 12 };
 
 /** One headline number with what it counts and where it comes from. */
 function Figure({ value, label, source }) {
@@ -30,11 +28,6 @@ export function BarRow({ label, value, max, display, colour = 'rgb(var(--c-accen
       <span className={`num text-[13px] text-ink-2 text-right whitespace-nowrap ${valueWidth}`}>{display}</span>
     </Tag>
   );
-}
-
-function ChartTooltip({ active, payload, render }) {
-  if (!active || !payload?.length) return null;
-  return <div className="panel rounded-lg px-3 py-2 text-[12px] shadow-2xl">{render(payload[0].payload)}</div>;
 }
 
 function LoadingState({ facts }) {
@@ -102,24 +95,9 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
         <Panel className="lg:col-span-5 flex flex-col">
           <PanelHeader size="md" title="Bonds encashed each year"
             description="Fiscal years, April to March. The scheme was struck down on 15 Feb 2024." />
-          <div className="mt-4 flex-1 min-h-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={yearly} margin={{ top: 22, right: 4, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="rgb(var(--c-rule))" />
-                <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }}
-                  tickFormatter={(l) => l.replace('FY', '')} />
-                <YAxis tick={AXIS} tickLine={false} axisLine={false} width={48} tickFormatter={axisCrore} />
-                <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={(p) => (
-                  <ChartTooltip {...p} render={(d) => (
-                    <><div className="font-semibold text-ink">{d.label}</div><div className="num">{formatCrore(d.amount)} · {num(d.count)} bonds</div></>
-                  )} />
-                )} />
-                <Bar dataKey="crores" fill="rgb(var(--c-accent))" radius={[2, 2, 0, 0]} maxBarSize={56} isAnimationActive={false}>
-                  <LabelList dataKey="crores" position="top" formatter={(v) => num(Math.round(v))}
-                    style={{ fill: 'rgb(var(--c-ink-2))', fontSize: 12 }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="mt-6 flex-1 flex items-end">
+            <ColumnChart data={yearly.map((y) => ({ label: y.label, value: y.crores, tip: `${y.label}: ${formatCrore(y.amount)}, ${num(y.count)} bonds` }))}
+              format={(v) => num(Math.round(v))} tickFormat={(l) => l.replace('FY', '')} height={240} ariaLabel="Electoral bonds encashed each fiscal year, ₹ crore" />
           </div>
           <p className="mt-2 text-[12px] text-faint">₹ crore. FY2023-24 is partial: the disclosure ends in February 2024.</p>
         </Panel>

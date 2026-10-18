@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ResponsiveContainer, Sankey, Tooltip } from 'recharts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { sankey, sankeyLinkHorizontal } from 'd3-sankey';
 import { formatCrore } from '../../lib/format';
 import { partyColour } from '../../lib/parties';
 import { useBondFlows } from '../../lib/queries';
@@ -8,34 +8,85 @@ import { EmptyNote, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from '.
 
 const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-function useNarrow(px = 640) {
-  const [narrow, setNarrow] = useState(() => window.innerWidth < px);
+/** Width of an element, kept up to date as it resizes. */
+function useWidth() {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
-    const onResize = () => setNarrow(window.innerWidth < px);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [px]);
-  return narrow;
+    if (!ref.current) return undefined;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
 }
 
-function FlowNode({ x, y, width, height, payload, onOpen, nameLength }) {
-  const purchaser = payload.kind === 'purchaser';
+function Flows({ data, width, height, onOpen }) {
+  const [hover, setHover] = useState(null);
+  const narrow = width < 640;
+  const margin = { left: narrow ? 118 : 262, right: narrow ? 64 : 88 };
+  const nameLength = narrow ? 14 : 32;
+
+  const graph = useMemo(() => {
+    if (width <= margin.left + margin.right + 40) return null;
+    return sankey().nodeWidth(8).nodePadding(8).iterations(32)
+      .extent([[margin.left, 4], [width - margin.right, height - 4]])({
+        nodes: data.nodes.map((n) => ({ ...n })),
+        links: data.links.map((l) => ({ ...l })),
+      });
+  }, [data, width, height, margin.left, margin.right]);
+  if (!graph) return null;
+
+  const link = sankeyLinkHorizontal();
+  const show = (e, label, value) => {
+    const box = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+    setHover({ x: e.clientX - box.left, y: e.clientY - box.top, label, value });
+  };
+  const active = (l) => hover && (hover.label === `${l.source.name} → ${l.target.name}` || hover.label === l.source.name || hover.label === l.target.name);
+
   return (
-    <g style={{ cursor: 'pointer' }} onClick={() => onOpen(payload)}>
-      <rect x={x} y={y} width={width} height={Math.max(height, 1)}
-        fill={purchaser ? 'rgb(var(--c-ink-2))' : partyColour(payload.ref)} />
-      <text x={purchaser ? x - 6 : x + width + 6} y={y + height / 2} dy="4"
-        textAnchor={purchaser ? 'end' : 'start'} fontSize="12" fill="rgb(var(--c-ink-2))">
-        {truncate(payload.name, purchaser ? nameLength : 10)}
-      </text>
-    </g>
+    <div className="relative">
+      <svg width={width} height={height} role="img" aria-label="Electoral bonds from the largest purchasers to the parties that encashed them">
+        <g fill="none">
+          {graph.links.map((l) => (
+            <path key={`${l.source.index}-${l.target.index}`} d={link(l)} stroke="rgb(var(--c-accent))"
+              strokeOpacity={active(l) ? 0.45 : 0.16} strokeWidth={Math.max(1, l.width)}
+              onMouseMove={(e) => show(e, `${l.source.name} → ${l.target.name}`, l.value)} onMouseLeave={() => setHover(null)} />
+          ))}
+        </g>
+        {graph.nodes.map((n) => {
+          const purchaser = n.kind === 'purchaser';
+          return (
+            <g key={n.index} className="cursor-pointer" onClick={() => onOpen(n)}
+              onMouseMove={(e) => show(e, n.name, n.value)} onMouseLeave={() => setHover(null)}>
+              <rect x={n.x0} y={n.y0} width={n.x1 - n.x0} height={Math.max(1, n.y1 - n.y0)}
+                fill={purchaser ? 'rgb(var(--c-ink-2))' : partyColour(n.ref)} />
+              <text x={purchaser ? n.x0 - 6 : n.x1 + 6} y={(n.y0 + n.y1) / 2} dy="0.35em" textAnchor={purchaser ? 'end' : 'start'}
+                fontSize="12" fill="rgb(var(--c-ink-2))" className="hover:underline">
+                {truncate(n.name, purchaser ? nameLength : 10)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      {hover && (
+        <div className="absolute z-10 panel rounded-lg px-3 py-2 text-[12px] shadow-2xl pointer-events-none max-w-xs"
+          style={{ left: Math.min(hover.x + 12, width - 240), top: hover.y + 12 }}>
+          <div className="font-semibold text-ink">{hover.label}</div>
+          <div className="num text-ink-2">{formatCrore(hover.value)}</div>
+        </div>
+      )}
+      <ul className="sr-only">
+        {graph.links.map((l) => <li key={`${l.source.index}-${l.target.index}`}>{l.source.name} to {l.target.name}: {formatCrore(l.value)}</li>)}
+      </ul>
+    </div>
   );
 }
 
 /** Where the money from the largest identified bond purchasers went. */
 export default function BondFlows({ onOpenDonor, onOpenParty }) {
   const [top, setTop] = useState(15);
-  const narrow = useNarrow();
+  const [ref, width] = useWidth();
   const { data, isLoading, isError, refetch } = useBondFlows(top);
   const open = (node) => (node.kind === 'purchaser' ? onOpenDonor(node.ref) : onOpenParty(node.ref));
   const height = 120 + top * 26;
@@ -54,30 +105,11 @@ export default function BondFlows({ onOpenDonor, onOpenParty }) {
           <EmbedButton id="flows" height={620} />
         </>}
       />
-      <div className="w-full mt-5" style={{ height }}>
-        {isLoading ? <Skeleton className="h-full w-full rounded-xl" />
+      <div ref={ref} className="w-full mt-5" style={{ minHeight: height }}>
+        {isLoading ? <Skeleton className="w-full rounded-xl" style={{ height }} />
           : isError ? <ErrorNote onRetry={refetch} />
             : !data?.links.length ? <EmptyNote>No bond data loaded.</EmptyNote>
-              : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <Sankey data={data} nodePadding={8} nodeWidth={8} iterations={64}
-                    margin={{ left: narrow ? 120 : 260, right: narrow ? 70 : 90, top: 4, bottom: 4 }}
-                    node={<FlowNode onOpen={open} nameLength={narrow ? 14 : 30} />}
-                    link={{ stroke: 'rgb(var(--c-accent))', strokeOpacity: 0.16 }}>
-                    <Tooltip content={({ active, payload }) => {
-                      if (!active || !payload?.length) return null;
-                      const d = payload[0].payload;
-                      const label = d.source && d.target ? `${d.source.name} → ${d.target.name}` : d.name;
-                      return (
-                        <div className="panel rounded-lg px-3 py-2 text-[12px] shadow-2xl">
-                          <div className="font-semibold text-ink">{label}</div>
-                          <div className="num text-ink-2">{formatCrore(d.value)}</div>
-                        </div>
-                      );
-                    }} />
-                  </Sankey>
-                </ResponsiveContainer>
-              )}
+              : width > 0 && <Flows data={data} width={width} height={height} onOpen={open} />}
       </div>
     </Panel>
   );

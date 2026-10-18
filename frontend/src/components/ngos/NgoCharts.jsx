@@ -1,10 +1,8 @@
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { axisCrore, fiscalYear, formatCrore, num, pct } from '../../lib/format';
+import { fiscalYear, formatCrore, num, pct } from '../../lib/format';
 import { BarRow } from '../DashboardStats';
+import ColumnChart from '../ui/ColumnChart';
 import { Panel, PanelHeader } from '../ui/Panel';
 import { FALLBACK_COLORS, SECTOR_COLORS } from './constants';
-
-const AXIS = { fill: 'rgb(var(--c-muted))', fontSize: 12 };
 
 export default function NgoCharts({ stats, onOpenNgo }) {
   const yearly = stats.yearly_trends.map((y) => ({ label: fiscalYear(y.year), crores: y.total_amount / 1e7, amount: y.total_amount, count: y.donation_count }));
@@ -26,23 +24,9 @@ export default function NgoCharts({ stats, onOpenNgo }) {
       <div className="lg:col-span-5 flex flex-col gap-6">
         <Panel className="flex flex-col">
           <PanelHeader size="md" title="Declared each year" description="Fiscal years, April to March." />
-          <div className="mt-3 h-[200px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={yearly} margin={{ top: 22, right: 4, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="rgb(var(--c-rule))" />
-                <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }} tickFormatter={(l) => l.replace('FY', '')} />
-                <YAxis tick={AXIS} tickLine={false} axisLine={false} width={56} tickFormatter={axisCrore} />
-                <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={({ active, payload }) => (active && payload?.length ? (
-                  <div className="panel rounded-lg px-3 py-2 text-[12px] shadow-2xl">
-                    <div className="font-semibold text-ink">{payload[0].payload.label}</div>
-                    <div className="num">{formatCrore(payload[0].payload.amount)} · {num(payload[0].payload.count)} returns</div>
-                  </div>
-                ) : null)} />
-                <Bar dataKey="crores" fill="rgb(var(--c-accent))" radius={[2, 2, 0, 0]} maxBarSize={48} isAnimationActive={false}>
-                  <LabelList dataKey="crores" position="top" formatter={(v) => num(Math.round(v))} style={{ fill: 'rgb(var(--c-ink-2))', fontSize: 12 }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="mt-5">
+            <ColumnChart data={yearly.map((y) => ({ label: y.label, value: y.crores, tip: `${y.label}: ${formatCrore(y.amount)}, ${num(y.count)} returns` }))}
+              format={(v) => num(Math.round(v))} tickFormat={(l) => l.replace('FY', '')} height={180} ariaLabel="Foreign contributions declared each fiscal year, ₹ crore" />
           </div>
           <p className="mt-1 text-[12px] text-faint">₹ crore.</p>
         </Panel>

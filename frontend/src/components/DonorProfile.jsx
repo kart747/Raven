@@ -1,10 +1,10 @@
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ExternalLink } from 'lucide-react';
-import { axisCrore, formatCrore } from '../lib/format';
+import { formatCrore } from '../lib/format';
 import { partyColour } from '../lib/parties';
 import { useDonorProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
-import ProfileSheet, { CHART_AXIS, ChartTip, SHEET_ROW, SheetSection } from './ui/ProfileSheet';
+import ColumnChart from './ui/ColumnChart';
+import ProfileSheet, { SHEET_ROW, SheetSection } from './ui/ProfileSheet';
 
 /** Monthly encashment totals, with every event month present so reference lines have an x position. */
 function monthlySeries(profile) {
@@ -61,23 +61,11 @@ export default function DonorProfile({ donorId, onClose, onOpenParty }) {
           </SheetSection>
 
           <SheetSection title="Encashed by month" note={`₹ crore. ${p.note}`} className="lg:col-span-2">
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={series} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="rgb(var(--c-rule))" vertical={false} />
-                  <XAxis dataKey="month" tick={CHART_AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }} minTickGap={24} />
-                  <YAxis tick={CHART_AXIS} tickLine={false} axisLine={false} width={44} tickFormatter={axisCrore} />
-                  <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={(t) => <ChartTip {...t} render={(d) => (
-                    <><div className="font-semibold text-ink">{d.month}</div><div className="num">₹{d.crore.toLocaleString('en-IN')} Cr encashed</div></>
-                  )} />} />
-                  <Bar dataKey="crore" fill="rgb(var(--c-accent))" radius={[2, 2, 0, 0]} isAnimationActive={false} />
-                  {p.events.map((e) => (
-                    <ReferenceLine key={e.id} x={e.event_date.slice(0, 7)} stroke="rgb(var(--c-warn))" strokeDasharray="4 3"
-                      label={{ value: e.event_type, position: 'top', fill: 'rgb(var(--c-warn))', fontSize: 11 }} />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <ColumnChart data={series.map((m) => ({ label: m.month, value: m.crore, tip: `${m.month}: ₹${m.crore.toLocaleString('en-IN')} Cr encashed` }))}
+              showValues={false} height={200} format={(v) => `₹${Math.round(v).toLocaleString('en-IN')} Cr`} tickEvery={Math.max(1, Math.ceil(series.length / 7))}
+              tickFormat={(m) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })}
+              markers={p.events.map((e) => ({ label: e.event_date.slice(0, 7), text: e.event_type }))}
+              ariaLabel="Bonds encashed each month, ₹ crore" />
           </SheetSection>
         </div>
 
