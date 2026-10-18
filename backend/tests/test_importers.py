@@ -16,6 +16,16 @@ def test_indian_grouped_amounts():
     assert parse_amount(" 10,00,000 ") == 1_000_000
 
 
+def test_one_party_under_several_labels_gets_one_id():
+    from app.import_myneta import _party_id
+    from app.parties import PARTIES_MASTER, SAME_PARTY
+    assert all(pid in PARTIES_MASTER for pid in SAME_PARTY.values())
+    ids = set(PARTIES_MASTER)
+    for label in ("Lok Janshakti Party(Ram Vilas)", "Lok Janshakti Party (Ram Vilas)"):
+        assert _party_id(label, None, ids) == "LJPR"
+    assert _party_id("Kerala Congress (M)", None, ids) == "KC(M)" != _party_id("Kerala Congress", None, ids)
+
+
 def test_party_lookup_ignores_spacing_and_case():
     assert party_id_for("YSR  CONGRESS PARTY  (YUVAJANA SRAMIKA RYTHU CONGRESS PARTY)") == "YSRCP"
     assert party_id_for("bharatiya janata party") == "BJP"
@@ -384,14 +394,15 @@ def test_live_dates_without_timezone_are_read_as_ist():
 
 def test_live_tagger_reads_indian_languages_conservatively():
     from app.live.tagger import Tagger
-    t = Tagger(parties=["BJP", "INC", "AITC", "KC", "CPI(M)", "CPI", "DMK", "AIADMK"],
+    t = Tagger(parties=["BJP", "INC", "AITC", "KC", "KC(M)", "CPI(M)", "CPI", "DMK", "AIADMK"],
                mps=[(1, "Narendra Modi"), (2, "Rahul Gandhi"), (3, "Rahul Kaswan")], donors=[(9, "ACME INDUSTRIES LIMITED")],
                states=["Gujarat", "Maharashtra", "Assam", "Tamil Nadu", "Kerala", "West Bengal", "Chhattisgarh"])
     tags = lambda s: {(k, r) for k, r, _ in t.tag(s)}  # noqa: E731
     # English is unchanged
     assert tags("Rahul Gandhi meets Acme Industries; BJP responds") == {("mp", "2"), ("purchaser", "9"), ("party", "BJP")}
     assert tags("Nationalist Congress Party leader quits") == set()           # not the INC
-    assert tags("Kerala Congress (M) leader") == {("party", "KC")}
+    assert tags("Kerala Congress (M) leader") == {("party", "KC(M)")}
+    assert tags("Kerala Congress leader") == set()                  # which of the rival Kerala Congress parties?
     # Hindi: chandrabindu and nukta spellings compare equal
     assert tags("राहुल गाँधी ने भाजपा पर हमला बोला") == {("mp", "2"), ("party", "BJP")}
     assert tags("छत्तीसगढ़ में") == tags("छत्तीसगढ़ में") \

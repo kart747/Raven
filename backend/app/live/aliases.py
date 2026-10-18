@@ -33,7 +33,8 @@ PARTY_ALIASES = {
     "ncp sp": "NCP(SP)", "ncp sharadchandra pawar": "NCP(SP)",
     "nationalist congress party sharadchandra pawar": "NCP(SP)",
     "nationalist congress party": None, "nationalist congress": None,   # two parties since the 2023 split
-    "kerala congress": "KC", "tamil maanila congress": None,
+    "kerala congress": None, "kerala congress m": "KC(M)",   # several rival Kerala Congress parties
+    "tamil maanila congress": None,
     "cpi m": "CPI(M)", "cpm": "CPI(M)",
     "iuml": "IUML", "indian union muslim league": "IUML",
     "jana sena": "JSP", "janasena": "JSP",
@@ -44,7 +45,7 @@ PARTY_ALIASES = {
     "कांग्रेस*": "INC",                                   # also काँग्रेस (chandrabindu is folded)
     "तृणमूल*": "AITC", "तृणमूल कांग्रेस*": "AITC", "टीएमसी*": "AITC",
     "वाईएसआर कांग्रेस*": "YSRCP", "वाईएसआरसीपी": "YSRCP",
-    "राष्ट्रवादी कांग्रेस*": None, "केरल कांग्रेस*": "KC",
+    "राष्ट्रवादी कांग्रेस*": None, "केरल कांग्रेस*": None,
     "आम आदमी पार्टी*": "AAP",
     "सपा": "SP", "समाजवादी पार्टी*": "SP",
     "बसपा": "BSP", "बहुजन समाज पार्टी*": "BSP",
@@ -72,7 +73,7 @@ PARTY_ALIASES = {
     # Kannada
     "ಬಿಜೆಪಿ*": "BJP", "ಕಾಂಗ್ರೆಸ*": "INC", "ಜೆಡಿಎಸ*": "JDS",
     # Malayalam
-    "ബിജെപി*": "BJP", "കോൺഗ്രസ*": "INC", "കേരള കോൺഗ്രസ*": "KC",
+    "ബിജെപി*": "BJP", "കോൺഗ്രസ*": "INC", "കേരള കോൺഗ്രസ*": None,
     "സിപിഎം*": "CPI(M)", "സിപിഐഎം*": "CPI(M)", "സിപിഐ എം*": "CPI(M)", "സിപിഐ*": "CPI", "മുസ്ലിം ലീഗ*": "IUML",
 }
 

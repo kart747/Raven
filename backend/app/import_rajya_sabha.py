@@ -24,7 +24,7 @@ USER_AGENT = "Raven/1.2 (+https://github.com/kart747/Raven; open-data research; 
 # sansad.in party codes that differ from Raven's party ids (None: no party to link)
 PARTY_CODES = {
     "JD(U)": "JDU", "J&KNC": "JKNC", "UPP(L)": "UPPL", "SS": "SHS", "SS-UBT": "SS(UBT)", "NCP-SCP": "NCP(SP)",
-    "KC(M)": "KC", "NOM.": None, "IND.": None,
+    "KC(M)": "KC(M)", "NOM.": None, "IND.": None,
 }
 _TITLES_EN = r"(?:shri|smt\.?|sh\.?|dr\.?|ms\.?|mrs\.?|kumari|sushri|prof\.?|capt\.?|col\.?|lt\.?|gen\.?|adv\.?|\(retd\.?\))"
 _TITLES_HI = ("श्रीमती", "श्री", "सुश्री", "कुमारी", "डा.", "डॉ.", "डॉ", "डा", "प्रो.", "प्रो")

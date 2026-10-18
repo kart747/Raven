@@ -31,6 +31,32 @@ PARTIES_MASTER: dict[str, str] = {
     "BSP":    "Bahujan Samaj Party",
     "SS(UBT)": "Shiv Sena (Uddhav Balasaheb Thackeray)",
     "NCP(SP)": "Nationalist Congress Party – Sharadchandra Pawar",
+    "LJPR":   "Lok Janshakti Party (Ram Vilas)",
+    "ZPM":    "Zoram People's Movement",
+    "IUML":   "Indian Union Muslim League",
+    "AGP":    "Asom Gana Parishad",
+    "RLD":    "Rashtriya Lok Dal",
+    "UPPL":   "United Peoples Party (Liberal)",
+    "KC":     "Kerala Congress",
+    "KC(M)":  "Kerala Congress (M)",
+}
+
+# One party under several labels: MyNeta spells some names differently from one election to the next, and sansad.in
+# uses short codes. Exact spellings of the same party only; post-split factions and rival Kerala Congress groups
+# keep their own ids. Importers file these labels under the id; seed.unify_party_ids() fixes older databases.
+SAME_PARTY: dict[str, str] = {
+    "Janata Dal (Secular)": "JDS",
+    "Lok Janshakti Party (Ram Vilas)": "LJPR",
+    "Lok Janshakti Party(Ram Vilas)": "LJPR",
+    "Zoram People's Movement": "ZPM",
+    "Zoram People’s Movement": "ZPM",
+    "Zoram Peoples Movement": "ZPM",
+    "Indian Union Muslim League": "IUML",
+    "Asom Gana Parishad": "AGP",
+    "Rashtriya Lok Dal": "RLD",
+    "United Peoples Party, Liberal": "UPPL",
+    "Kerala Congress": "KC",
+    "Kerala Congress (M)": "KC(M)",
 }
 
 # Party account names as they appear in the SBI/ECI redemption disclosure -> party ID.

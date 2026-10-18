@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup
 
 from .database import SessionLocal, ensure_schema
 from . import models
+from .parties import SAME_PARTY
 from .states import canonical_state
 
 BASE_URL = "https://myneta.info/LokSabha2024/"
@@ -289,7 +290,7 @@ def _fill_figures(slug: str, rows: list[dict], text_rows: dict[int, dict]) -> in
 
 def _party_id(label: str, db, party_ids: set) -> str:
     label = label or "IND"
-    pid = PARTY_ALIASES.get(label, label[:60])
+    pid = PARTY_ALIASES.get(label) or SAME_PARTY.get(label) or label[:60]
     if pid not in party_ids:
         db.add(models.Party(id=pid, name=label, symbol_url=""))
         party_ids.add(pid)
