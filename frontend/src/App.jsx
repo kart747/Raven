@@ -10,7 +10,7 @@ import { API_BASE } from './api';
 // Tabs and profile windows load on demand to keep the first page light
 const Overview = lazy(() => import('./components/Overview'));
 const Embed = lazy(() => import('./components/Embed'));
-const DonationsTable = lazy(() => import('./components/DonationsTable'));
+const ElectoralBonds = lazy(() => import('./components/ElectoralBonds'));
 const CandidatesTable = lazy(() => import('./components/CandidatesTable'));
 const NgosTracker = lazy(() => import('./components/NgosTracker'));
 const LegislativeTracker = lazy(() => import('./components/LegislativeTracker'));
@@ -161,11 +161,11 @@ export default function App() {
         <Suspense fallback={<TabFallback />}>
         {activeTab === 'dashboard' && (
           <Overview hash={hash} setHash={setHash} selectedState={selectedState}
-            open={{ donor: setDonorId, party: setPartyId, mp: setMpId, candidate: setCandidateId, rs: setRsId }} />
+            open={{ donor: setDonorId, party: setPartyId, mp: setMpId, candidate: setCandidateId, rs: setRsId, entity: openEntity }} />
         )}
         {activeTab === 'live' && <LivePanel onOpenEntity={openEntity} />}
         {activeTab === 'parties' && <PartyScoreboard onOpenParty={setPartyId} />}
-        {activeTab === 'donations' && <DonationsTable onOpenDonor={setDonorId} />}
+        {activeTab === 'donations' && <ElectoralBonds onOpenDonor={setDonorId} onOpenParty={setPartyId} />}
         {activeTab === 'candidates' && (
           <div className="flex flex-col gap-6">
             <CandidatesTable initialFilterState={selectedState} onOpenCandidate={setCandidateId} />
