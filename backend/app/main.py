@@ -1384,9 +1384,12 @@ def _live_dicts(db, items):
     } for i in items]
 
 
-def _live_query(db, category=None, source=None, kind=None, ref=None, q=None, language=None):
+def _live_query(db, category=None, source=None, kind=None, ref=None, q=None, language=None, topic=None):
+    from .live.topics import topic_condition
     L = models.LiveItem
     query = db.query(L)
+    if topic:
+        query = query.filter(topic_condition(L.title, topic))
     if category:
         query = query.filter(L.category == category)
     if language:
@@ -1407,12 +1410,13 @@ def read_live(
     category: Optional[str] = Query(None), source: Optional[str] = Query(None),
     kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|person|party|purchaser|state)$"), ref: Optional[str] = Query(None),
     q: Optional[str] = Query(None, max_length=100), language: Optional[str] = Query(None, max_length=5),
+    topic: Optional[str] = Query(None, pattern="^(parliament)$", description="Headlines about a topic, by title words"),
     before_id: Optional[int] = Query(None), limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
     """Latest headlines from live sources (title, link, time only), with the Raven entities they name."""
     L = models.LiveItem
-    query = _live_query(db, category, source, kind, ref, q, language)
+    query = _live_query(db, category, source, kind, ref, q, language, topic)
     if before_id:   # page on from that item, in the same (time, id) order as the list
         cursor = db.get(L, before_id)
         if cursor is not None:
@@ -1429,13 +1433,14 @@ def read_live_rss(
     category: Optional[str] = Query(None), source: Optional[str] = Query(None),
     kind: Optional[str] = Query(None, pattern="^(mp|rs|mla|person|party|purchaser|state)$"), ref: Optional[str] = Query(None),
     q: Optional[str] = Query(None, max_length=100), language: Optional[str] = Query(None, max_length=5),
+    topic: Optional[str] = Query(None, pattern="^(parliament)$", description="Headlines about a topic, by title words"),
     db: Session = Depends(get_db),
 ):
     """The same headlines as /live, as an RSS feed: follow an MP, party, purchaser, state or topic in any feed reader."""
     from email.utils import format_datetime
     from xml.sax.saxutils import escape, quoteattr
     L = models.LiveItem
-    items = _live_query(db, category, source, kind, ref, q, language).order_by(desc(L.published_at), desc(L.id)).limit(50).all()
+    items = _live_query(db, category, source, kind, ref, q, language, topic).order_by(desc(L.published_at), desc(L.id)).limit(50).all()
     names = dict(db.query(models.LiveSource.key, models.LiveSource.name))
     homepages = dict(db.query(models.LiveSource.key, models.LiveSource.homepage))
     about = []
@@ -1448,6 +1453,8 @@ def read_live_rss(
         about.append(f"in {language}")
     if q:
         about.append(f'matching "{q}"')
+    if topic:
+        about.append(f"about {topic.capitalize()}")
     title = "Raven live headlines" + (" " + ", ".join(about) if about else "")
     rfc822 = lambda d: format_datetime(d.replace(tzinfo=datetime.timezone.utc))  # noqa: E731
     entries = "".join(
@@ -1468,20 +1475,26 @@ _stories_cache: dict = {}
 
 
 @app.get("/api/v1/live/stories")
-def read_live_stories(hours: int = Query(12, ge=1, le=72), limit: int = Query(20, ge=1, le=100),
+def read_live_stories(hours: int = Query(12, ge=1, le=168), limit: int = Query(20, ge=1, le=100),
                       min_outlets: int = Query(2, ge=1, le=20), language: Optional[str] = Query(None, max_length=5),
+                      topic: Optional[str] = Query(None, pattern="^(parliament)$"),
                       db: Session = Depends(get_db)):
     """Recent headlines grouped into stories, ranked by how many different publishers carry each one."""
     from urllib.parse import urlsplit
     from .live.stories import group, representative
+    if hours > 72 and not topic:   # a week of every headline is too many to group on request
+        raise HTTPException(status_code=422, detail="hours above 72 need a topic")
     L = models.LiveItem
-    key = (hours, language, db.query(func.max(L.id)).scalar() or 0)   # recomputed only when new headlines arrive
+    key = (hours, language, topic, db.query(func.max(L.id)).scalar() or 0)   # recomputed only when new headlines arrive
     if key not in _stories_cache:
         query = db.query(L.id, L.title, L.language, L.published_at, L.source_key)\
             .filter(L.published_at >= datetime.datetime.utcnow() - datetime.timedelta(hours=hours),
                     L.genre.is_(None))   # reporting only: opinion and party publications don't make a story bigger
         if language:
             query = query.filter(L.language == language)
+        if topic:
+            from .live.topics import topic_condition
+            query = query.filter(topic_condition(L.title, topic))
         rows = [r._asdict() for r in query]
         publisher = {k: urlsplit(h or "").netloc.removeprefix("www.") or k
                      for k, h in db.query(models.LiveSource.key, models.LiveSource.homepage)}

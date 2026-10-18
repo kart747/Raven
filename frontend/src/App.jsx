@@ -175,7 +175,7 @@ export default function App() {
         {activeTab === 'ngos' && <NgosTracker onOpenNgo={setNgoId} />}
         {activeTab === 'legislative' && (
           <div className="flex flex-col gap-6">
-            <LegislativeTracker onOpenMp={setMpId} />
+            <LegislativeTracker onOpenMp={setMpId} onOpenEntity={openEntity} />
             <RajyaSabhaMembers onOpenMember={setRsId} onOpenParty={setPartyId} />
           </div>
         )}

@@ -5,6 +5,7 @@ import { num } from '../lib/format';
 import { useDebounced, useMpActivity, useMpActivityStats } from '../lib/queries';
 import { STATES } from '../lib/states';
 import QuestionsExplorer from './QuestionsExplorer';
+import ParliamentNews from './live/ParliamentNews';
 import Pagination from './ui/Pagination';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, Skeleton, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
@@ -61,7 +62,7 @@ function Attendance({ pct, avg }) {
   );
 }
 
-export default function LegislativeTracker({ onOpenMp }) {
+export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
   const { data: stats, isError: statsError, refetch: refetchStats } = useMpActivityStats();
   const [search, setSearch] = useState('');
   const [state, setState] = useState('');
@@ -89,10 +90,14 @@ export default function LegislativeTracker({ onOpenMp }) {
       <div>
         <h1 className="font-serif text-[28px] sm:text-[32px] font-semibold text-ink leading-tight">Parliament</h1>
         <p className="mt-2 text-[14px] text-muted max-w-3xl">
-          Attendance, debates, questions and private member bills for every member of the 18th Lok Sabha, from sansad.in
-          via the Vonter dataset; every Lok Sabha question since 2009; and the sitting members of the Rajya Sabha.
+          What the news says about Parliament today; attendance, debates, questions and private member bills for every
+          member of the 18th Lok Sabha; every Lok Sabha question since 2009; and the sitting members of the Rajya Sabha.
+          The activity and question records come from sansad.in via the Vonter dataset, whose latest update runs to
+          December 2024.
         </p>
       </div>
+
+      <ParliamentNews onOpenEntity={onOpenEntity} />
 
       {statsError ? <ErrorNote onRetry={refetchStats}>Could not load the activity figures.</ErrorNote> : !stats ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-rule py-5" aria-busy="true">

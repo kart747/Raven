@@ -186,7 +186,8 @@ paths = ["/api/v1/health", "/api/v1/parties", "/api/v1/parties/scoreboard", "/ap
          "/api/v1/search?q=ab", "/api/v1/insights", "/api/v1/data-quality", "/api/v1/brief/latest", "/api/v1/sources",
          "/api/v1/live", "/api/v1/live/sources", "/api/v1/live/trending", "/api/v1/live/states",
          "/api/v1/live/rss", "/api/v1/live/rss?kind=party&ref=BJP", "/api/v1/rajya-sabha",
-         "/api/v1/live/entity?kind=mla&ref=1", "/api/v1/live?kind=mla&ref=1"]
+         "/api/v1/live/entity?kind=mla&ref=1", "/api/v1/live?kind=mla&ref=1",
+         "/api/v1/live?topic=parliament", "/api/v1/live/stories?topic=parliament", "/api/v1/live/rss?topic=parliament"]
 with TestClient(app) as client:
     bad = [(p, client.get(p).status_code) for p in paths]
     bad = [b for b in bad if b[1] != 200]
@@ -666,3 +667,13 @@ def test_people_found_twice_are_matched_exactly_where_the_model_missed_them():
     assert known.find("ELON MUSK ACCUSES AMBANI'S SUPPORTERS") == ["Elon Musk"]
     assert known.find("Musk and Dipke") == []                          # full names only
     assert merge(["Elon Musk"], known.find("Elon Musk meets Abhijeet Dipke")) == ["Elon Musk", "Abhijeet Dipke"]
+
+
+def test_parliament_topic_keeps_india_and_drops_other_parliaments():
+    from app.live.topics import matches
+    for title in ("Kharge flags delay in proroguing Parliament", "L Murugan resigns Rajya Sabha seat",
+                  "सरकार इस महीने संसद का स्पेशल सेशन बुला सकती है", "Opposition walks out of Lok Sabha during Zero Hour"):
+        assert matches(title, "parliament"), title
+    for title in ("Dhruv Rathee urges Indians to join Parliament Square protest", "Nepal parliament dissolved",
+                  "Pakistan's parliament passes amendment", "ತಾಲ್ಲೂಕುಮಟ್ಟದ ಯುವ ಸಂಸತ್ತು", "Cricket: India beat Australia"):
+        assert not matches(title, "parliament"), title
