@@ -5,6 +5,7 @@ import { formatInr } from '../lib/format';
 import { useCandidateParties, useCandidates, useDebounced, useElections } from '../lib/queries';
 import { STATES } from '../lib/states';
 import Pagination from './ui/Pagination';
+import SourceNote from './ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
@@ -133,6 +134,7 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
       </div>
 
       <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="candidates" onChange={setOffset} fetching={isFetching && !isLoading} />
+      <SourceNote ids={[view === 'mla' ? 'mlas' : 'candidates']} />
     </Panel>
   );
 }

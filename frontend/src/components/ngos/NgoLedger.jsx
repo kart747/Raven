@@ -4,6 +4,7 @@ import { apiUrl } from '../../api';
 import { fiscalYear, formatInr } from '../../lib/format';
 import { useDebounced, useNgoDonations } from '../../lib/queries';
 import Pagination from '../ui/Pagination';
+import SourceNote from '../ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from '../ui/Panel';
 import { FISCAL_YEARS } from './constants';
 
@@ -74,6 +75,7 @@ export default function NgoLedger({ onOpenNgo }) {
       </div>
 
       <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="returns" onChange={setOffset} fetching={isFetching && !isLoading} />
+      <SourceNote ids={['fcra']} />
     </Panel>
   );
 }

@@ -4,6 +4,7 @@ import { partyColour } from '../lib/parties';
 import { useDonorProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
 import ColumnChart from './ui/ColumnChart';
+import SourceNote from './ui/SourceNote';
 import ProfileSheet, { SHEET_ROW, SheetSection } from './ui/ProfileSheet';
 
 /** Monthly encashment totals, with every event month present so reference lines have an x position. */
@@ -111,6 +112,7 @@ export default function DonorProfile({ donorId, onClose, onOpenParty }) {
             ))}
           </ul>
         </SheetSection>
+        <SourceNote ids={['electoral_bonds', 'questions']} />
       </>}
     </ProfileSheet>
   );

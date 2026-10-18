@@ -416,7 +416,7 @@ def read_sources():
         {
             "id": "eci_electoral_bonds",
             "provider": "SBI disclosure to the Election Commission of India (21 Mar 2024)",
-            "data_scope": "Electoral bond purchases and encashments, matched on unique bond number (Apr 2019 – Feb 2024).",
+            "data_scope": "Electoral bond purchases and encashments, matched on unique bond number (encashed 12 Apr 2019 – 24 Jan 2024).",
             "source_url": "https://www.eci.gov.in/disclosure-of-electoral-bonds",
             "license": "Official public disclosure (Supreme Court order)",
             "refresh_frequency": "Static historical archive (scheme struck down Feb 2024)",
@@ -1232,7 +1232,7 @@ def read_party_profile(party_id: str, db: Session = Depends(get_db)):
         "parliament": {"mps_with_activity_data": mp_rows,
                        "avg_attendance_pct": round(float(attendance), 1) if attendance is not None else None},
         "notes": [
-            "Bond totals are encashments into this party's accounts (Apr 2019 - Feb 2024).",
+            "Bond totals are encashments into this party's accounts, 12 Apr 2019 – 24 Jan 2024 (SBI disclosure, 21 Mar 2024).",
             "Representatives are matched by MyNeta's party label; post-split factions are separate parties.",
             "'Declaring cases' means pending criminal cases declared in the affidavit, not convictions.",
         ],
@@ -1821,6 +1821,78 @@ def read_question_ministries(db: Session = Depends(get_db)):
 
 
 # --- Data quality: coverage and freshness of every dataset ---
+def _day(value) -> str | None:
+    """'2024-01-24', a date or a datetime -> '24 Jan 2024'."""
+    if not value:
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.date.fromisoformat(value[:10])
+        except ValueError:
+            return value
+    return f"{value.day} {value.strftime('%b %Y')}"
+
+
+@app.get("/api/v1/coverage")
+@cached(60)
+def read_coverage(db: Session = Depends(get_db)):
+    """For each dataset: who published it, the period it covers (computed from the data) and when Raven last loaded it.
+    The website prints this next to every figure, table and chart."""
+    def loaded(model, *flt):
+        ts = db.query(func.max(model.created_at)).filter(*flt).scalar()
+        return ts.isoformat() if ts else None
+
+    D, C, Q, L = models.Donation, models.Candidate, models.ParliamentQuestion, models.LiveItem
+    eb = D.funding_type == "Electoral Bond"
+    b_from, b_to = db.query(func.min(D.date), func.max(D.date)).filter(eb).one()
+    years = [y for (y,) in db.query(models.NGODonation.year).distinct().order_by(models.NGODonation.year)]
+    by_elections = [e for (e,) in db.query(C.election).filter(C.election.like("Lok Sabha by-election%")).distinct()]
+    assemblies = [e for (e,) in db.query(C.election).filter(C.house == "Vidhan Sabha").distinct()]
+    assembly_years = sorted({int(e[-4:]) for e in assemblies if e[-4:].isdigit()})
+    q_from, q_to = db.query(func.min(Q.date), func.max(Q.date)).one()
+    l_from, l_to = db.query(func.min(L.published_at), func.max(L.published_at)).one()
+    rs_loaded = loaded(models.RajyaSabhaMember)
+    retention = os.getenv("LIVE_RETENTION_DAYS", "60")
+
+    def row(id_, source, url, covers, last_loaded, covers_from=None, covers_to=None, note=None):
+        return {"id": id_, "source": source, "source_url": url, "covers": covers, "covers_from": covers_from,
+                "covers_to": covers_to, "last_loaded": last_loaded, "note": note}
+
+    return [
+        row("electoral_bonds", "SBI disclosure to the Election Commission, 21 March 2024",
+            "https://www.eci.gov.in/disclosure-of-electoral-bonds",
+            f"Bonds encashed {_day(b_from)} – {_day(b_to)}" if b_from else "Not loaded", loaded(D, eb), b_from, b_to,
+            "The last encashment in the disclosure is the end date; the scheme was struck down on 15 Feb 2024, so no "
+            "newer data exists."),
+        row("fcra", "FCRA annual returns, Ministry of Home Affairs (via the mkonchady/fcra dataset)", "https://fcraonline.nic.in",
+            f"Fiscal years {years[0]}-{str(years[0] + 1)[2:]} to {years[-1]}-{str(years[-1] + 1)[2:]}" if years else "Not loaded",
+            loaded(models.NGODonation), note="Later years' returns are not in the dataset Raven uses."),
+        row("candidates", "Candidate affidavits on MyNeta (Association for Democratic Reforms)", "https://myneta.info/LokSabha2024/",
+            "Lok Sabha 2024 general election" + (f", and by-elections to {_day(max(b[-10:] for b in by_elections))}" if by_elections else ""),
+            loaded(C, C.house == "Lok Sabha")),
+        row("mlas", "Candidate affidavits on MyNeta (Association for Democratic Reforms)", "https://myneta.info/",
+            f"Each state's latest assembly election ({assembly_years[0]}–{assembly_years[-1]}, {len(assemblies)} assemblies)"
+            if assembly_years else "Not loaded", loaded(C, C.house == "Vidhan Sabha")),
+        row("asset_comparisons", "MyNeta comparisons of re-contesting members", "https://myneta.info/",
+            f"{db.query(func.count(func.distinct(models.AssetComparison.election))).scalar()} elections compared with the previous one",
+            loaded(models.AssetComparison)),
+        row("mp_activity", "sansad.in, via the Vonter/india-representatives-activity dataset",
+            "https://github.com/Vonter/india-representatives-activity",
+            f"18th Lok Sabha from June 2024, as of the dataset's latest update (its question records end {_day(q_to)})",
+            loaded(models.MPActivity), None, q_to,
+            "Sittings after the dataset's latest update are not included yet."),
+        row("questions", "sansad.in, via the Vonter/india-representatives-activity dataset",
+            "https://github.com/Vonter/india-representatives-activity",
+            f"Lok Sabha questions asked {_day(q_from)} – {_day(q_to)}" if q_from else "Not loaded", loaded(Q), q_from, q_to,
+            "Questions asked after the dataset's latest update are not included yet."),
+        row("rajya_sabha", "Rajya Sabha member list on sansad.in", "https://sansad.in/rs/members",
+            f"Sitting members as listed on {_day(rs_loaded)}" if rs_loaded else "Not loaded", rs_loaded),
+        row("live", "Publishers' own RSS feeds and the GDELT news API", "https://github.com/kart747/Raven/blob/main/backend/app/live/sources.py",
+            f"Headlines from {_day(l_from)} to now (kept {retention} days)" if l_from else "Not loaded",
+            l_to.isoformat() if l_to else None, l_from.isoformat() if l_from else None, l_to.isoformat() if l_to else None),
+    ]
+
+
 @app.get("/api/v1/data-quality")
 @cached(60)
 def read_data_quality(db: Session = Depends(get_db)):

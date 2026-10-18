@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { formatCrore } from '../lib/format';
 import { useAssetGrowth, useAssetGrowthElections } from '../lib/queries';
 import { ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
+import SourceNote from './ui/SourceNote';
 
 const SORTS = [
   { id: 'increase', label: 'Largest ₹ increase' },
@@ -82,6 +83,7 @@ export default function AssetGrowth({ onOpenParty }) {
           </tbody>
         </table>
       </div>
+      <SourceNote ids={['asset_comparisons']} />
     </Panel>
   );
 }

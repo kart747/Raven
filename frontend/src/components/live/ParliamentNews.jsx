@@ -6,6 +6,7 @@ import { itemTime, timeAgo } from '../../lib/time';
 import { BUTTON, EmptyNote, ErrorNote, Panel, PanelHeader, SkeletonRows, Subhead } from '../ui/Panel';
 import GenreBadge, { headlineClass } from './Genre';
 import MentionChips from './MentionChips';
+import SourceNote from '../ui/SourceNote';
 
 /** What the news says about Parliament right now: headlines from Raven's feeds that mention it, in any language. */
 export default function ParliamentNews({ onOpenEntity }) {
@@ -68,6 +69,7 @@ export default function ParliamentNews({ onOpenEntity }) {
           </button>
         )}
       </div>
+      <SourceNote ids={['live']} />
     </Panel>
   );
 }

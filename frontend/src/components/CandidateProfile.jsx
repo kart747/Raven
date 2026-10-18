@@ -3,6 +3,7 @@ import { formatCrore, plural } from '../lib/format';
 import { useCandidateProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
 import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from './ui/ProfileSheet';
+import SourceNote from './ui/SourceNote';
 
 const pctChange = (a, b) => (b ? `${a >= b ? '+' : ''}${Math.round((100 * (a - b)) / b).toLocaleString('en-IN')}%` : 'n/a');
 
@@ -71,6 +72,7 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
         )}
 
         <ul className="text-[12px] text-faint list-disc pl-4 space-y-0.5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        <SourceNote ids={[c.house === 'Vidhan Sabha' ? 'mlas' : 'candidates', ...(c.asset_change ? ['asset_comparisons'] : [])]} />
       </>}
     </ProfileSheet>
   );

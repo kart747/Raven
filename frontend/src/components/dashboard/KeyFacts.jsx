@@ -4,6 +4,7 @@ import { useInsights } from '../../lib/queries';
 import { LangContext, useT } from '../../lib/i18n';
 import EmbedButton from '../ui/EmbedButton';
 import { ErrorNote, Skeleton } from '../ui/Panel';
+import SourceNote from '../ui/SourceNote';
 
 /** Factual statements computed live from the data; each opens the record or view behind it. */
 export default function KeyFacts({ onNavigate }) {
@@ -40,6 +41,7 @@ export default function KeyFacts({ onNavigate }) {
             ))}
         </ul>
       )}
+      {!isError && <SourceNote ids={['electoral_bonds', 'candidates', 'mlas', 'asset_comparisons', 'fcra', 'questions']} className="mt-4 border-t-0 pt-0" />}
     </section>
   );
 }

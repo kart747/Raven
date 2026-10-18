@@ -4,13 +4,14 @@ import { useT } from '../../lib/i18n';
 import { CandidatesPanel, LegislativePanel, NgoPanel } from './DossierPanels';
 import InTheNews from '../live/InTheNews';
 import { Panel } from '../ui/Panel';
+import SourceNote from '../ui/SourceNote';
 
 const TABS = [
-  { id: 'candidates', label: 'state.tab.ls', source: 'Source: MyNeta / ADR (Lok Sabha 2024 affidavits)' },
-  { id: 'mlas', label: 'state.tab.mla', source: 'Source: MyNeta / ADR (latest assembly election affidavits)' },
-  { id: 'ngos', label: 'state.tab.ngo', source: 'Source: FCRA annual returns (MHA)' },
-  { id: 'legislative', label: 'state.tab.parl', source: 'Source: Lok Sabha activity (Vonter dataset)' },
-  { id: 'news', label: 'state.tab.news', source: 'Source: live headlines from public feeds that name the state' },
+  { id: 'candidates', label: 'state.tab.ls', sources: ['candidates'] },
+  { id: 'mlas', label: 'state.tab.mla', sources: ['mlas'] },
+  { id: 'ngos', label: 'state.tab.ngo', sources: ['fcra'] },
+  { id: 'legislative', label: 'state.tab.parl', sources: ['mp_activity', 'rajya_sabha'] },
+  { id: 'news', label: 'state.tab.news', sources: ['live'] },
 ];
 
 export default function StateDossier({ state, candidateSummary, onOpenMp, onOpenCandidate, onOpenRs }) {
@@ -50,7 +51,7 @@ export default function StateDossier({ state, candidateSummary, onOpenMp, onOpen
         </div>
       )}
 
-      {state && <div className="text-[12px] text-faint border-t border-rule pt-2 mt-auto">{active.source}</div>}
+      {state && <SourceNote ids={active.sources} className="mt-auto" />}
     </Panel>
   );
 }

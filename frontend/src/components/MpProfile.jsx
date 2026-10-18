@@ -3,6 +3,7 @@ import { formatCrore } from '../lib/format';
 import { useMpProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
 import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from './ui/ProfileSheet';
+import SourceNote, { DataEndsNotice } from './ui/SourceNote';
 import { TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 /** One Lok Sabha MP: affidavit (MyNeta) + parliamentary record (Lok Sabha via Vonter). */
@@ -19,6 +20,9 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
         {m.party_id ? <button onClick={() => onOpenParty(m.party_id)} className="link">{m.party}</button> : m.party}
       </>}>
       {m && <>
+        <DataEndsNotice id="mp_activity" title="Attendance, debates, questions and bills here end on">
+          They come from the Vonter dataset, built from sansad.in, whose latest update stops there.
+        </DataEndsNotice>
         <SheetFigures items={[
           { label: 'Attendance', value: m.activity.attendance_pct != null ? `${m.activity.attendance_pct}%` : 'Not recorded' },
           { label: 'Debates', value: m.activity.debates },
@@ -120,6 +124,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
           {m.notes.map((n) => <li key={n}>{n}</li>)}
           <li><a href={m.activity.source_url} className="underline hover:text-ink" target="_blank" rel="noopener noreferrer">Activity source</a></li>
         </ul>
+        <SourceNote ids={['mp_activity', 'questions', 'candidates']} />
       </>}
     </ProfileSheet>
   );

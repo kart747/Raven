@@ -3,6 +3,7 @@ import { useLive } from '../../lib/queries';
 import { itemTime } from '../../lib/time';
 import { headlineClass } from '../live/Genre';
 import { EmptyNote, ErrorNote, Panel, PanelHeader, Skeleton } from '../ui/Panel';
+import SourceNote from '../ui/SourceNote';
 
 /** The latest headlines across all live sources, with a way into the Live tab. */
 export default function LiveTicker({ onOpenLive }) {
@@ -35,6 +36,7 @@ export default function LiveTicker({ onOpenLive }) {
           ))}
         </ul>
       )}
+      <SourceNote ids={['live']} className="mt-4" />
     </Panel>
   );
 }

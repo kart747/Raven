@@ -2,6 +2,7 @@ import { fiscalYear, formatCrore, num, pct } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { partyColour } from '../lib/parties';
 import ColumnChart from './ui/ColumnChart';
+import SourceNote from './ui/SourceNote';
 import { ErrorNote, Panel, PanelHeader, Skeleton } from './ui/Panel';
 
 /** One headline number with what it counts and where it comes from. */
@@ -71,7 +72,7 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
         <Figure value={formatCrore(stats.total_funding, 0)} label={t('fig.bonds')} source={t('fig.bonds.src')} />
         <Figure value={num(stats.total_donations_count)} label={t('fig.count')} source={t('fig.count.src')} />
         <Figure value={num(stats.total_donors_count)} label={t('fig.purchasers')} source={t('fig.purchasers.src')} />
-        <Figure value={num(stats.total_candidates_count)} label={t('fig.affidavits')} source="MyNeta / ADR" />
+        <Figure value={num(stats.total_candidates_count)} label={t('fig.affidavits')} source="MyNeta / ADR · Apr–Jun 2024 election" />
       </section>
 
       {facts}
@@ -92,6 +93,7 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
                 display={<><span className="text-ink font-semibold">{formatCrore(restAmount, 0)}</span> <span className="text-faint w-10 inline-block">{pct((100 * restAmount) / stats.total_funding)}</span></>} />
             )}
           </div>
+          <SourceNote ids={['electoral_bonds']} className="mt-4" />
         </Panel>
 
         <Panel className="lg:col-span-5 flex flex-col">
@@ -101,7 +103,8 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
             <ColumnChart data={yearly.map((y) => ({ label: y.label, value: y.crores, tip: `${y.label}: ${formatCrore(y.amount)}, ${num(y.count)} bonds` }))}
               format={(v) => num(Math.round(v))} tickFormat={(l) => l.replace('FY', '')} height={240} ariaLabel="Electoral bonds encashed each fiscal year, ₹ crore" />
           </div>
-          <p className="mt-2 text-[12px] text-faint">₹ crore. FY2023-24 is partial: the disclosure ends in February 2024.</p>
+          <p className="mt-2 mb-2 text-[12px] text-faint">₹ crore. FY2023-24 is partial: the last bonds were encashed in January 2024.</p>
+          <SourceNote ids={['electoral_bonds']} />
         </Panel>
       </div>
 
@@ -122,6 +125,7 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
               </li>
             ))}
           </ol>
+          <SourceNote ids={['electoral_bonds']} className="mt-4" />
         </Panel>
 
         {/* Only once a sourced industry file has been loaded (data/donor_industry.csv) */}

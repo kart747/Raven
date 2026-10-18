@@ -7,6 +7,7 @@ import { STATES } from '../lib/states';
 import QuestionsExplorer from './QuestionsExplorer';
 import ParliamentNews from './live/ParliamentNews';
 import Pagination from './ui/Pagination';
+import SourceNote, { DataEndsNotice } from './ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, Skeleton, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
@@ -97,6 +98,11 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
         </p>
       </div>
 
+      <DataEndsNotice id="questions" title="Lok Sabha attendance, debates, bills and questions in Raven end on">
+        They come from the Vonter dataset, built from sansad.in, and its latest update stops there. Sittings and questions
+        after that date are not shown yet. “Parliament in the news” below is current.
+      </DataEndsNotice>
+
       <ParliamentNews onOpenEntity={onOpenEntity} />
 
       {statsError ? <ErrorNote onRetry={refetchStats}>Could not load the activity figures.</ErrorNote> : !stats ? (
@@ -119,6 +125,7 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
             <Ranked title="Most questions" note="Questions each MP asked." rows={stats.top_questions_outliers}
               value={(mp) => num(mp.questions_count)} onOpenMp={onOpenMp} />
           </div>
+          <SourceNote ids={['mp_activity']} className="-mt-3 border-t-0 pt-0" />
         </>
       )}
 
@@ -190,6 +197,7 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
         </div>
 
         <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="MPs" onChange={setOffset} fetching={isFetching && !isLoading} />
+        <SourceNote ids={['mp_activity']} />
       </Panel>
 
       <QuestionsExplorer />

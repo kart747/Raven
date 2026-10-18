@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { formatCrore } from '../lib/format';
 import { usePartyScoreboard } from '../lib/queries';
 import { partyColour } from '../lib/parties';
+import SourceNote from './ui/SourceNote';
 import { ErrorNote, INPUT, Panel, PanelHeader, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const COLUMNS = [
@@ -39,7 +40,7 @@ export default function PartyScoreboard({ onOpenParty }) {
       <PanelHeader
         title="Parties"
         description={<>
-          Money in (electoral bonds, Apr 2019 – Feb 2024) next to representation (2024 Lok Sabha, Rajya Sabha, sitting
+          Money in (electoral bonds encashed April 2019 – January 2024) next to representation (2024 Lok Sabha, Rajya Sabha, sitting
           MLAs) and self-declared affidavits. “Declaring cases” means pending criminal cases declared, not convictions.
           Post-split factions are separate parties. Select a party for its profile.
         </>}
@@ -94,6 +95,7 @@ export default function PartyScoreboard({ onOpenParty }) {
         </table>
       </div>
       <p className="text-[12px] text-faint">{rows.length} parties with at least one MP or MLA, or electoral bond receipts.</p>
+      <SourceNote ids={['electoral_bonds', 'candidates', 'mlas', 'rajya_sabha']} />
     </Panel>
   );
 }

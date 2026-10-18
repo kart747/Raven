@@ -230,3 +230,7 @@ export const useMpActivityStats = () =>
 
 export const useMpActivity = (params) =>
   useQuery({ queryKey: ['mp-activity', params], queryFn: () => apiGet('/api/v1/mp-activity', params), placeholderData: keepPreviousData });
+
+/** Each dataset's source, the period it covers (computed from the data) and when Raven last loaded it. */
+export const useCoverage = () =>
+  useQuery({ queryKey: ['coverage'], queryFn: () => apiGet('/api/v1/coverage'), staleTime: 10 * 60 * 1000 });

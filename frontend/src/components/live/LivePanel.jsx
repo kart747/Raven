@@ -10,6 +10,7 @@ import GenreBadge, { headlineClass } from './Genre';
 import MentionChips from './MentionChips';
 import NewsSearch from './NewsSearch';
 import TopStories from './TopStories';
+import SourceNote from '../ui/SourceNote';
 
 const CATEGORIES = [
   ['', 'All'], ['government', 'Government'], ['politics', 'Politics'], ['national', 'National'], ['states', 'States'],
@@ -157,6 +158,7 @@ export default function LivePanel({ onOpenEntity: openProfile, compact = false }
         )}
         </>
         )}
+        <SourceNote ids={['live']} />
       </Panel>
 
       {!compact && (

@@ -5,6 +5,7 @@ import NgoAlerts from './ngos/NgoAlerts';
 import NgoDirectory from './ngos/NgoDirectory';
 import NgoLedger from './ngos/NgoLedger';
 import { ErrorNote } from './ui/Panel';
+import SourceNote from './ui/SourceNote';
 
 export default function NgosTracker({ onOpenNgo }) {
   const { data: stats, isError, refetch } = useNgoStats();
@@ -21,6 +22,7 @@ export default function NgosTracker({ onOpenNgo }) {
 
       {isError && <ErrorNote onRetry={refetch}>Could not load the NGO figures.</ErrorNote>}
       <NgoSummaryCards stats={stats} />
+      <SourceNote ids={['fcra']} className="-mt-5 border-t-0 pt-0" />
       {stats && <NgoCharts stats={stats} onOpenNgo={onOpenNgo} />}
       {stats && <NgoAlerts stats={stats} onOpenNgo={onOpenNgo} />}
       <NgoDirectory onOpenNgo={onOpenNgo} />

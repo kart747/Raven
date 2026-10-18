@@ -6,6 +6,7 @@ import { formatCrore, plural } from '../lib/format';
 import { useLokSabhaSeats } from '../lib/queries';
 import { LangContext } from '../lib/i18n';
 import EmbedButton from './ui/EmbedButton';
+import SourceNote from './ui/SourceNote';
 import { OTHER_PARTY, PARTY_COLOURS, partyColour } from '../lib/parties';
 import { BUTTON, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
 
@@ -142,6 +143,7 @@ export default function SeatMap({ onOpenMp, onShowStates }) {
           <span key={label} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm border border-rule" style={{ background: c }} />{label}</span>
         ))}
       </div>
+      <SourceNote ids={['candidates']} className="mt-3" />
       <p className="mt-2 text-[12px] text-faint">
         Seat boundaries: DataMeet (CC0), 2008 delimitation; Assam (2023) and J&amp;K (2022) seats were later redrawn.
         State outlines as per the Survey of India map.

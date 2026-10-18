@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react';
 import { useRajyaSabhaMember } from '../lib/queries';
 import InTheNews from './live/InTheNews';
 import ProfileSheet, { SheetFigures } from './ui/ProfileSheet';
+import SourceNote from './ui/SourceNote';
 
 const year = (iso) => (iso ? iso.slice(0, 4) : '?');
 
@@ -31,6 +32,7 @@ export default function RajyaSabhaProfile({ memberId, onClose, onOpenParty }) {
             sansad.in Rajya Sabha members <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>. Assets and declared cases are not
           shown: Raven's affidavit data covers Lok Sabha and assembly candidates, not Rajya Sabha members.
         </p>
+        <SourceNote ids={['rajya_sabha']} />
       </>}
     </ProfileSheet>
   );

@@ -4,6 +4,7 @@ import { formatCrore } from '../../lib/format';
 import { partyColour } from '../../lib/parties';
 import { useBondFlows } from '../../lib/queries';
 import EmbedButton from '../ui/EmbedButton';
+import SourceNote from '../ui/SourceNote';
 import { EmptyNote, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from '../ui/Panel';
 
 const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -111,6 +112,7 @@ export default function BondFlows({ onOpenDonor, onOpenParty }) {
             : !data?.links.length ? <EmptyNote>No bond data loaded.</EmptyNote>
               : width > 0 && <Flows data={data} width={width} height={height} onOpen={open} />}
       </div>
+      <SourceNote ids={['electoral_bonds']} className="mt-4" />
     </Panel>
   );
 }

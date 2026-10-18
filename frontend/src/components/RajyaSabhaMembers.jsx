@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { partyColour } from '../lib/parties';
 import { useRajyaSabha } from '../lib/queries';
+import SourceNote from './ui/SourceNote';
 import { ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TD, TH } from './ui/Panel';
 
 /** All sitting Rajya Sabha members, filterable by name, state or party. */
@@ -60,6 +61,7 @@ export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
           </table>
         </div>
       )}
+      <SourceNote ids={['rajya_sabha']} />
     </Panel>
   );
 }

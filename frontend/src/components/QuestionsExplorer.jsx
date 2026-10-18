@@ -5,6 +5,7 @@ import { num } from '../lib/format';
 import { useDebounced, useQuestionMinistries, useQuestions, useQuestionStats } from '../lib/queries';
 import { BarRow } from './DashboardStats';
 import Pagination from './ui/Pagination';
+import SourceNote from './ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, Subhead, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
@@ -129,6 +130,7 @@ export default function QuestionsExplorer() {
       </div>
 
       <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="questions" onChange={setOffset} fetching={isFetching && !isLoading} />
+      <SourceNote ids={['questions']} />
     </Panel>
   );
 }

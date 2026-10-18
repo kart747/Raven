@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { formatInr } from '../../lib/format';
 import { useDebounced, useNgos } from '../../lib/queries';
 import Pagination from '../ui/Pagination';
+import SourceNote from '../ui/SourceNote';
 import { ErrorNote, INPUT, Panel, PanelHeader, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from '../ui/Panel';
 import { SECTOR_COLORS, STATUS_COLORS, statusLabel } from './constants';
 
@@ -82,6 +83,7 @@ export default function NgoDirectory({ onOpenNgo }) {
       </div>
 
       <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="NGOs" onChange={setOffset} fetching={isFetching && !isLoading} />
+      <SourceNote ids={['fcra']} />
     </Panel>
   );
 }

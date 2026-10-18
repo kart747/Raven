@@ -3,6 +3,7 @@ import { partyColour } from '../lib/parties';
 import { usePartyProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
 import ColumnChart from './ui/ColumnChart';
+import SourceNote from './ui/SourceNote';
 import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from './ui/ProfileSheet';
 
 const share = (part, whole) => (whole ? `${Math.round((100 * part) / whole)}%` : '—');
@@ -98,6 +99,7 @@ export default function PartyProfile({ partyId, onClose, onOpenDonor, onOpenCand
         <ul className="text-[12px] text-faint list-disc pl-4 space-y-0.5">
           {p.notes.map((n) => <li key={n}>{n}</li>)}
         </ul>
+        <SourceNote ids={['electoral_bonds', 'candidates', 'mlas', 'rajya_sabha', 'mp_activity']} />
       </>}
     </ProfileSheet>
   );

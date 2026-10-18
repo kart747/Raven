@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { useT } from '../lib/i18n';
 import { useLiveStates } from '../lib/queries';
 import EmbedButton from './ui/EmbedButton';
+import SourceNote from './ui/SourceNote';
 import { BUTTON, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
 
 // Fix Leaflet's default marker icon paths in webpack/vite environments
@@ -180,6 +181,7 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
           <span key={k} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm border border-rule" style={{ background: SHADES[k] }} />{label}</span>
         ))}
       </div>
+      <SourceNote ids={[{ assets: 'candidates', ls_cases: 'candidates', mla_cases: 'mlas', ngo: 'fcra', news: 'live' }[metricId]]} className="mt-3" />
       <p className="mt-2 text-[12px] text-faint">
         {t('map.credit')}{' '}
         <a href="https://github.com/datameet/maps/tree/master/States" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">DataMeet</a>.

@@ -73,7 +73,7 @@ def build_context(db) -> str:
     bills, _ = crud.get_legislative_bills(db, limit=10)
     bill_lines = [f"- {b['bill_title']} — {b['introduced_by']} ({b['current_status']})" for b in bills]
 
-    return f"""ELECTORAL BONDS (encashed Apr 2019 – Feb 2024, matched to purchasers by bond number):
+    return f"""ELECTORAL BONDS (encashed 12 Apr 2019 – 24 Jan 2024, matched to purchasers by bond number):
 - Bonds: {bond_count}, total {_crore(bond_total)}
 - Of which purchaser not disclosed (bought before Apr 2019): {_crore(unknown_total)}
 Top receiving parties:

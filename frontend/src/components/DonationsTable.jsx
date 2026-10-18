@@ -5,6 +5,7 @@ import { fiscalYear, formatInr } from '../lib/format';
 import { partyColour } from '../lib/parties';
 import { useDashboardStats, useDebounced, useDonations } from '../lib/queries';
 import Pagination from './ui/Pagination';
+import SourceNote from './ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
@@ -32,7 +33,7 @@ export default function DonationsTable({ onOpenDonor }) {
     <Panel className="flex flex-col gap-5">
       <PanelHeader
         title="Electoral bonds"
-        description="Every bond a party encashed between April 2019 and February 2024, joined to its purchaser on the bond number in SBI's disclosure to the Election Commission. Select a purchaser for their profile."
+        description="Every bond a party encashed from 12 April 2019 to 24 January 2024 (the last encashment in SBI's disclosure to the Election Commission), joined to its purchaser on the bond number. Select a purchaser for their profile."
         actions={<button onClick={() => window.open(apiUrl('/api/v1/donations', { ...filters, export_csv: true }))} className={BUTTON}>
           <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download CSV
         </button>} />
@@ -104,6 +105,7 @@ export default function DonationsTable({ onOpenDonor }) {
       </div>
 
       <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="bonds" onChange={setOffset} fetching={isFetching && !isLoading} />
+      <SourceNote ids={['electoral_bonds']} />
     </Panel>
   );
 }

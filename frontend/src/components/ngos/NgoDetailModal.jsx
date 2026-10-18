@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react';
 import { fiscalYear, formatCrore, formatInr } from '../../lib/format';
 import { useNgoDetail } from '../../lib/queries';
 import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from '../ui/ProfileSheet';
+import SourceNote from '../ui/SourceNote';
 import { STATUS_COLORS, statusLabel } from './constants';
 
 export default function NgoDetailModal({ ngoId, onClose }) {
@@ -37,6 +38,7 @@ export default function NgoDetailModal({ ngoId, onClose }) {
             </div>
           ))}
         </SheetSection>
+        <SourceNote ids={['fcra']} />
       </>}
     </ProfileSheet>
   );
