@@ -75,6 +75,8 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [theme, toggleTheme] = useTheme();
   const apiStatus = useApiStatus();
+  // Not isError: an errored query with no data goes back to 'pending' on each retry, which would make the banner flicker
+  const apiDown = apiStatus.errorUpdatedAt > apiStatus.dataUpdatedAt;
   const embed = hash.embed;
   useEffect(() => {
     const onKey = (e) => {
@@ -145,7 +147,7 @@ export default function App() {
         </div>
       </nav>
 
-      {apiStatus.isError && (
+      {apiDown && (
         <div role="alert" className="bg-warn-soft border-b border-warn/30 text-warn">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 text-[13px]">
             <WifiOff className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
