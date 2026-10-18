@@ -1,20 +1,14 @@
 import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Download, ExternalLink, MessageSquareText, Search } from 'lucide-react';
+import { Download, ExternalLink, Search, X } from 'lucide-react';
 import { apiUrl } from '../api';
-import { useQuestionMinistries, useQuestions, useQuestionStats } from '../lib/queries';
-import { INPUT, RESET_BTN } from './ngos/constants';
+import { num } from '../lib/format';
+import { useDebounced, useQuestionMinistries, useQuestions, useQuestionStats } from '../lib/queries';
+import { BarRow } from './DashboardStats';
 import Pagination from './ui/Pagination';
-import Spinner from './ui/Spinner';
+import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, Subhead, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
-const LIMIT = 15;
-const HOUSES = [
-  { n: '', label: 'All (2009 onwards)' },
-  { n: 18, label: '18th (2024–)' },
-  { n: 17, label: '17th (2019–24)' },
-  { n: 16, label: '16th (2014–19)' },
-  { n: 15, label: '15th (2009–14)' },
-];
+const LIMIT = 25;
+const HOUSES = [['', 'All since 2009'], [18, '18th (2024–)'], [17, '17th (2019–24)'], [16, '16th (2014–19)'], [15, '15th (2009–14)']];
 
 /** Search every Lok Sabha question since 2009; each row links to the official answer on sansad.in. */
 export default function QuestionsExplorer() {
@@ -26,117 +20,106 @@ export default function QuestionsExplorer() {
 
   const { data: stats } = useQuestionStats(lokSabha);
   const { data: ministries = [] } = useQuestionMinistries();
-  const params = { lok_sabha: lokSabha, search, ministry, representative: member };
-  const { data, isLoading, isError } = useQuestions({ ...params, limit: LIMIT, offset });
+  const words = useDebounced(search.trim());
+  const asker = useDebounced(member.trim());
+  const params = { lok_sabha: lokSabha, search: words, ministry, representative: asker };
+  const { data, isLoading, isError, isFetching, refetch } = useQuestions({ ...params, limit: LIMIT, offset });
   const rows = data?.data || [];
   const update = (setter) => (e) => { setter(e.target.value); setOffset(0); };
+  const filtered = search || ministry || member;
 
   return (
-    <div className="glass-panel rounded-2xl p-6 flex flex-col gap-6 shadow-xl">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <MessageSquareText className="w-5 h-5 text-cyan-400" /> Lok Sabha Questions
-          </h2>
-          <p className="text-xs text-slate-400">
-            {stats ? `${stats.total.toLocaleString('en-IN')} questions` : 'Questions'} asked by MPs
-            {stats?.date_range?.[0] && ` (${stats.date_range[0]} to ${stats.date_range[1]})`}, each linked to the official answer.
-          </p>
-        </div>
-        <button onClick={() => window.open(apiUrl('/api/v1/questions', { ...params, export_csv: true }))}
-          className="flex items-center gap-2 self-start px-4 py-2 bg-cyan-950/80 border border-cyan-800/40 text-cyan-400 hover:bg-cyan-900/50 hover:text-white rounded-xl text-xs font-semibold transition-all">
-          <Download className="w-3.5 h-3.5" /> Export CSV
-        </button>
-      </div>
+    <Panel className="flex flex-col gap-5">
+      <PanelHeader title="Lok Sabha questions"
+        description={<>
+          {stats ? `${num(stats.total)} questions` : 'Questions'} asked by MPs
+          {stats?.date_range?.[0] && ` between ${stats.date_range[0]} and ${stats.date_range[1]}`}, each linked to the official answer.
+        </>}
+        actions={<button onClick={() => window.open(apiUrl('/api/v1/questions', { ...params, export_csv: true }))} className={BUTTON}>
+          <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download CSV
+        </button>} />
 
-      <div className="flex flex-wrap gap-2">
-        {HOUSES.map((h) => (
-          <button key={h.label} onClick={() => { setLokSabha(h.n); setOffset(0); }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-              lokSabha === h.n ? 'bg-cyan-950/60 border-cyan-700/50 text-cyan-300' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
-            {h.label}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Lok Sabha" value={lokSabha} onChange={(n) => { setLokSabha(n); setOffset(0); }} options={HOUSES} className="self-start" />
 
       {stats && stats.total > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 h-56 bg-slate-950/30 rounded-xl border border-slate-900 p-3">
-            <div className="text-[12px] text-slate-400 font-bold mb-1">Most-asked ministries</div>
-            <ResponsiveContainer width="100%" height="90%">
-              <BarChart data={stats.by_ministry.slice(0, 10)} layout="vertical" margin={{ left: 10, right: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                <XAxis type="number" stroke="#475569" fontSize={9} tickLine={false} axisLine={false} />
-                <YAxis dataKey="ministry" type="category" stroke="#475569" fontSize={9} width={150} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ background: '#020617', border: '1px solid #1e293b', fontSize: 11 }} />
-                <Bar dataKey="count" fill="#06b6d4" radius={[0, 3, 3, 0]} cursor="pointer"
-                  onClick={(d) => { setMinistry(d.ministry); setOffset(0); }} />
-              </BarChart>
-            </ResponsiveContainer>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7">
+            <Subhead>Most-asked ministries</Subhead>
+            <div className="mt-2">
+              {stats.by_ministry.slice(0, 10).map((m) => (
+                <BarRow key={m.ministry} label={m.ministry} value={m.count} max={stats.by_ministry[0].count} valueWidth="w-16"
+                  display={num(m.count)} title={`Show questions to ${m.ministry}`}
+                  onClick={() => { setMinistry(m.ministry); setOffset(0); }} />
+              ))}
+            </div>
           </div>
-          <div className="bg-slate-950/30 rounded-xl border border-slate-900 p-3 text-xs">
-            <div className="text-[12px] text-slate-400 font-bold mb-2">Members who asked the most</div>
-            <ol className="space-y-1">
+          <div className="lg:col-span-5">
+            <Subhead>Members who asked the most</Subhead>
+            <ol className="mt-2">
               {stats.top_askers.map((a, i) => (
-                <li key={a.representative} className="flex justify-between gap-2">
+                <li key={a.representative}>
                   <button onClick={() => { setMember(a.representative); setOffset(0); }}
-                    className="text-slate-200 hover:text-cyan-400 text-left truncate">{i + 1}. {a.representative}</button>
-                  <span className="text-slate-500 flex-shrink-0">{a.count.toLocaleString('en-IN')}</span>
+                    className="group w-full flex items-baseline gap-3 py-1.5 border-b border-rule text-[13px] text-left">
+                    <span className="num w-5 text-right text-[12px] text-faint">{i + 1}</span>
+                    <span className="flex-1 truncate text-ink group-hover:underline">{a.representative}</span>
+                    <span className="num text-muted">{num(a.count)}</span>
+                  </button>
                 </li>
               ))}
             </ol>
-            <p className="text-[12px] text-slate-500 mt-2">Joint questions count once for each member who asked.</p>
+            <p className="text-[12px] text-faint mt-2">A joint question counts once for each member who asked it.</p>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-          <input type="text" placeholder="Words in the question title..." value={search} onChange={update(setSearch)}
-            className={`w-full pl-10 pr-4 ${INPUT}`} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" aria-hidden="true" />
+          <input type="search" placeholder="Words in the question" aria-label="Words in the question" value={search} onChange={update(setSearch)}
+            className={`${INPUT} pl-9`} />
         </div>
-        <input type="text" placeholder="Member name..." value={member} onChange={update(setMember)} className={INPUT} />
-        <select value={ministry} onChange={update(setMinistry)} className={`${INPUT} appearance-none`}>
+        <input type="search" placeholder="Member who asked" aria-label="Member who asked" value={member} onChange={update(setMember)} className={INPUT} />
+        <select value={ministry} onChange={update(setMinistry)} className={INPUT} aria-label="Ministry">
           <option value="">All ministries</option>
           {ministries.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
-        <button onClick={() => { setSearch(''); setMinistry(''); setMember(''); setOffset(0); }} className={RESET_BTN}>Reset Filters</button>
       </div>
+      {filtered && (
+        <button onClick={() => { setSearch(''); setMinistry(''); setMember(''); setOffset(0); }} className="self-start inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
+          <X className="w-3.5 h-3.5" aria-hidden="true" /> Clear filters
+        </button>
+      )}
 
-      <div className="overflow-x-auto border border-slate-900 rounded-xl">
-        <table className="w-full text-left border-collapse">
+      <div className={TABLE_WRAP}>
+        <table className={TABLE}>
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
-              <th className="p-3">Date</th>
-              <th className="p-3">Question</th>
-              <th className="p-3">Ministry</th>
-              <th className="p-3">Asked by</th>
-              <th className="p-3">Answer</th>
+            <tr>
+              <th className={TH}>Date</th>
+              <th className={TH}>Question</th>
+              <th className={TH}>Ministry</th>
+              <th className={TH}>Asked by</th>
+              <th className={TH}><span className="sr-only">Answer</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900 text-xs">
+          <tbody className={isFetching && !isLoading ? 'opacity-60 transition-opacity' : ''}>
             {isLoading ? (
-              <tr><td colSpan="5" className="p-8"><Spinner label="Searching questions..." /></td></tr>
+              <tr><td colSpan="5" className="px-3"><SkeletonRows rows={10} /></td></tr>
             ) : isError ? (
-              <tr><td colSpan="5" className="p-8 text-center text-red-400">Could not load questions.</td></tr>
+              <tr><td colSpan="5"><ErrorNote onRetry={refetch}>Could not load questions.</ErrorNote></td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan="5" className="p-8 text-center text-slate-500">
-                No questions match. If this is empty without filters, run <code className="text-slate-300">python -m app.cli ingest-questions</code>.
-              </td></tr>
+              <tr><td colSpan="5" className="py-10 text-center text-muted">No questions match.</td></tr>
             ) : rows.map((q) => (
-              <tr key={q.id} className="hover:bg-slate-900/20">
-                <td className="p-3 text-slate-400 whitespace-nowrap">{q.date}</td>
-                <td className="p-3 text-slate-100">
+              <tr key={q.id} className="hover:bg-subtle/60">
+                <td className={`${TD} num text-muted whitespace-nowrap`}>{q.date}</td>
+                <td className={`${TD} text-ink`}>
                   {q.title}
-                  {q.question_type === 'Starred' && <span className="ml-2 text-[12px] text-amber-400 font-bold">STARRED</span>}
+                  {q.question_type === 'Starred' && <span className="ml-2 text-[11px] font-semibold text-warn" title="Starred questions are answered orally in the House">Starred</span>}
                 </td>
-                <td className="p-3 text-slate-400">{q.ministry}</td>
-                <td className="p-3 text-slate-300">{q.representative}</td>
-                <td className="p-3">
-                  <a href={q.official_url} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-cyan-400 hover:text-white font-semibold">
-                    PDF <ExternalLink className="w-3 h-3" />
+                <td className={`${TD} text-muted`}>{q.ministry}</td>
+                <td className={`${TD} text-ink-2`}>{q.representative}</td>
+                <td className={`${TD} text-right`}>
+                  <a href={q.official_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline whitespace-nowrap">
+                    Answer <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
                 </td>
               </tr>
@@ -145,7 +128,7 @@ export default function QuestionsExplorer() {
         </table>
       </div>
 
-      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="questions" onChange={setOffset} />
-    </div>
+      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="questions" onChange={setOffset} fetching={isFetching && !isLoading} />
+    </Panel>
   );
 }

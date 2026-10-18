@@ -51,7 +51,7 @@ export default function NgoCharts({ stats, onOpenNgo }) {
           <PanelHeader size="md" title="By sector" description="Inferred from each NGO's name, so approximate." />
           <div className="mt-3">
             {stats.sector_shares.map((s, i) => (
-              <BarRow key={s.sector} label={s.sector} value={s.amount} max={stats.sector_shares[0].amount}
+              <BarRow key={s.sector} label={s.sector} value={s.amount} max={stats.sector_shares[0].amount} valueWidth="w-36"
                 colour={SECTOR_COLORS[s.sector] || FALLBACK_COLORS[i % FALLBACK_COLORS.length]}
                 display={<><span className="text-ink font-semibold">{formatCrore(s.amount, 0)}</span> <span className="text-faint">{pct(s.percentage)}</span></>} />
             ))}

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Landmark, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { partyColour } from '../lib/parties';
 import { useRajyaSabha } from '../lib/queries';
-import Spinner from './ui/Spinner';
+import { ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TD, TH } from './ui/Panel';
 
 /** All sitting Rajya Sabha members, filterable by name, state or party. */
 export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
-  const { data, isLoading, isError } = useRajyaSabha();
+  const { data, isLoading, isError, refetch } = useRajyaSabha();
   const [q, setQ] = useState('');
   const [ministers, setMinisters] = useState(false);
   const members = useMemo(() => {
@@ -15,52 +16,50 @@ export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
   }, [data, q, ministers]);
 
   return (
-    <div className="glass-panel rounded-2xl p-6 border border-slate-900 flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-white flex items-center gap-2"><Landmark className="w-4 h-4 text-cyan-400" /> Rajya Sabha</h2>
-          <p className="text-[12px] text-slate-400">
-            {data ? `${data.total} sitting members` : 'Sitting members'} from sansad.in. Party seats:{' '}
-            {(data?.seats_by_party || []).slice(0, 6).map((p) => `${p.party} ${p.members}`).join(' · ')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[12px] text-slate-400">
-            <input type="checkbox" checked={ministers} onChange={(e) => setMinisters(e.target.checked)} /> Ministers only
-          </label>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, state or party…"
-              className="pl-8 pr-3 py-1.5 bg-slate-900/50 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50" />
+    <Panel className="flex flex-col gap-5">
+      <PanelHeader title="Rajya Sabha"
+        description={<>
+          {data ? `${data.total} sitting members` : 'Sitting members'}, from sansad.in.
+          {data?.seats_by_party?.length > 0 && <> Largest parties: {data.seats_by_party.slice(0, 5).map((p) => `${p.party} ${p.members}`).join(' · ')}.</>}
+        </>}
+        actions={<>
+          <Segmented label="Members" value={ministers} onChange={setMinisters} options={[[false, 'All'], [true, 'Ministers']]} />
+          <div className="relative w-full sm:w-56">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" aria-hidden="true" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, state or party" aria-label="Filter members"
+              className={`${INPUT} pl-9 py-1.5`} />
           </div>
-        </div>
-      </div>
-      {isLoading ? <Spinner label="Loading members…" /> : isError ? (
-        <p className="text-xs text-red-400">Could not load Rajya Sabha members.</p>
-      ) : (
-        <div className="max-h-[420px] overflow-y-auto">
-          <table className="w-full text-xs">
-            <thead className="text-[12px] text-slate-500 sticky top-0 bg-slate-950">
-              <tr><th className="text-left py-2">Member</th><th className="text-left">State</th><th className="text-left">Party</th><th className="text-right">Term ends</th></tr>
+        </>} />
+      {isLoading ? <SkeletonRows rows={8} /> : isError ? <ErrorNote onRetry={refetch}>Could not load Rajya Sabha members.</ErrorNote> : (
+        <div className="max-h-[520px] overflow-y-auto rounded-xl border border-rule">
+          <table className={TABLE}>
+            <thead className="sticky top-0 z-10">
+              <tr><th className={TH}>Member</th><th className={TH}>State</th><th className={TH}>Party</th><th className={`${TH} text-right`}>Term ends</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-900">
-              {members.map((m) => (
-                <tr key={m.id} className="hover:bg-slate-900/50">
-                  <td className="py-1.5">
-                    <button onClick={() => onOpenMember(m.id)} className="text-slate-100 hover:text-cyan-300 text-left">{m.name}</button>
-                    {m.is_minister && <span className="ml-1.5 text-[12px] px-1 rounded border border-amber-800/60 text-amber-300">Minister</span>}
+            <tbody>
+              {members.length === 0 ? (
+                <tr><td colSpan="4" className="py-10 text-center text-muted">No members match.</td></tr>
+              ) : members.map((m) => (
+                <tr key={m.id} className="hover:bg-subtle/60">
+                  <td className={`${TD} !py-2`}>
+                    <button onClick={() => onOpenMember(m.id)} className="text-ink font-semibold text-left hover:underline">{m.name}</button>
+                    {m.is_minister && <span className="ml-2 text-[11px] font-semibold text-muted">Minister</span>}
                   </td>
-                  <td className="text-slate-400">{m.state}</td>
-                  <td className="text-slate-400">
-                    {m.party_id ? <button onClick={() => onOpenParty(m.party_id)} className="hover:text-cyan-300">{m.party_id}</button> : (m.party || '—')}
+                  <td className={`${TD} !py-2 text-ink-2`}>{m.state}</td>
+                  <td className={`${TD} !py-2`}>
+                    {m.party_id ? (
+                      <button onClick={() => onOpenParty(m.party_id)} className="inline-flex items-center gap-1.5 text-ink-2 hover:text-ink hover:underline">
+                        <span className="w-2 h-2 rounded-full" style={{ background: partyColour(m.party_id) }} aria-hidden="true" />{m.party_id}
+                      </button>
+                    ) : <span className="text-muted">{m.party || '—'}</span>}
                   </td>
-                  <td className="text-right text-slate-500 tabular-nums">{m.term_end || '—'}</td>
+                  <td className={`${TD} !py-2 text-right num text-muted`}>{m.term_end || '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
