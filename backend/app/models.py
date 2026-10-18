@@ -224,6 +224,69 @@ class ParliamentQuestion(Base):
     representative = Column(String, nullable=False, index=True)
     official_url = Column(String, nullable=False)  # answer PDF on sansad.in
     source_url = Column(String, nullable=False)
+    session_no = Column(Integer, nullable=True, index=True)       # session of that Lok Sabha (rows read from sansad.in)
+    question_number = Column(Integer, nullable=True)              # (rows read from sansad.in)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
+class RajyaSabhaQuestion(Base):
+    """A question asked in the Rajya Sabha (one row per question), as sansad.in/rs/questions lists it."""
+    __tablename__ = "rajya_sabha_questions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    session_no = Column(Integer, nullable=False, index=True)      # Rajya Sabha session, e.g. 271
+    question_number = Column(Integer, nullable=True)
+    question_type = Column(String, nullable=True)                 # Starred | Unstarred
+    date = Column(String, nullable=False, index=True)             # answer date, YYYY-MM-DD
+    title = Column(String, nullable=False)
+    ministry = Column(String, nullable=True, index=True)
+    member_name = Column(String, nullable=False, index=True)
+    member_id = Column(Integer, nullable=True, index=True)        # sansad.in member number (= RajyaSabhaMember.id)
+    official_url = Column(String, nullable=False)                 # answer PDF on sansad.in
+    source_url = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
+class ParliamentBill(Base):
+    """A bill introduced in either house since the 18th Lok Sabha first sat (sansad.in legislation)."""
+    __tablename__ = "parliament_bills"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    house = Column(String, nullable=False, index=True)            # house it was introduced in
+    bill_number = Column(String, nullable=True)
+    bill_year = Column(Integer, nullable=True)
+    title = Column(String, nullable=False)                        # title case when the record is in capitals
+    title_on_record = Column(String, nullable=False)
+    bill_type = Column(String, nullable=True, index=True)         # Government | Private Member
+    category = Column(String, nullable=True)                      # Ordinary | Money | Financial | Constitutional Amendment
+    ministry = Column(String, nullable=True, index=True)
+    introduced_by = Column(String, nullable=True, index=True)     # private members' bills: the member (Raven's MP name)
+    member_id = Column(Integer, nullable=True, index=True)        # Rajya Sabha member number, when matched
+    introduced_on = Column(String, nullable=True, index=True)     # YYYY-MM-DD
+    passed_lok_sabha_on = Column(String, nullable=True)
+    passed_rajya_sabha_on = Column(String, nullable=True)
+    assented_on = Column(String, nullable=True)
+    act_number = Column(String, nullable=True)                    # e.g. "17 of 2026"
+    status = Column(String, nullable=False, index=True)           # as sansad.in gives it: Pending, Passed, Assented, ...
+    text_url = Column(String, nullable=True)                      # the bill as introduced (PDF)
+    passed_url = Column(String, nullable=True)                    # as passed (PDF)
+    source_url = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
+class ParliamentSession(Base):
+    """A session of either house and its sitting dates (sansad.in)."""
+    __tablename__ = "parliament_sessions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    house = Column(String, nullable=False, index=True)
+    lok_sabha = Column(Integer, nullable=True, index=True)        # Lok Sabha sessions are numbered within each Lok Sabha
+    session_no = Column(Integer, nullable=False)
+    start_date = Column(String, nullable=False)                   # first sitting, YYYY-MM-DD
+    end_date = Column(String, nullable=False)                     # last sitting
+    sitting_days = Column(Integer, nullable=True)
+    periods = Column(String, nullable=True)                       # "28/01/2026 to 02/04/2026; 16/04/2026 to 18/04/2026"
+    source_url = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 
