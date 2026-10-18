@@ -1,7 +1,7 @@
-import { ExternalLink, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useLive, useNewsSearch, useSearch } from '../../lib/queries';
 import { itemTime, timeAgo } from '../../lib/time';
-import Spinner from '../ui/Spinner';
+import { BUTTON, EmptyNote, SkeletonRows } from '../ui/Panel';
 import GenreBadge, { headlineClass } from './Genre';
 import MentionChips from './MentionChips';
 
@@ -22,51 +22,47 @@ export default function NewsSearch({ query, onOpenEntity, onClear }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-white">News about “{query}”</h3>
-        <button onClick={onClear} className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-white">
-          <X className="w-3 h-3" /> Clear
-        </button>
+        <h3 className="font-serif text-lg font-semibold text-ink">News about “{query}”</h3>
+        <button onClick={onClear} className={BUTTON}><X className="w-3.5 h-3.5" aria-hidden="true" /> Clear</button>
       </div>
 
       {members.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {members.map((m) => (
             <button key={`${m.kind}-${m.ref}`} onClick={() => onOpenEntity(m)}
-              className="px-2 py-1 rounded-lg border border-cyan-900 bg-cyan-950/30 text-xs text-cyan-200 hover:text-white text-left">
-              {m.label} <span className="text-slate-500">· {m.what} · profile →</span>
+              className="px-2.5 py-1.5 rounded-lg border border-rule bg-subtle text-[13px] text-ink hover:border-rule-strong text-left">
+              <span className="font-semibold">{m.label}</span> <span className="text-muted">· {m.what}</span> <span className="text-accent">Profile →</span>
             </button>
           ))}
         </div>
       )}
 
-      <p className="text-[10px] text-slate-500">
-        {gdelt.isFetching ? 'Searching GDELT for more news…'
+      <p className="text-[12px] text-faint">
+        {gdelt.isFetching ? 'Searching GDELT for more news… '
           : gdelt.data?.status === 'ok' || gdelt.data?.status === 'fresh'
             ? `Searched GDELT ${timeAgo(gdelt.data.searched_at)}${gdelt.data.new_items ? `, ${gdelt.data.new_items} new` : ''}. `
             : gdelt.data ? `GDELT search unavailable right now (${gdelt.data.status}); showing Raven's feeds. ` : ''}
         Headlines containing every word you typed; read the story on the publisher's site.
       </p>
 
-      <div className="flex flex-col divide-y divide-slate-900 max-h-[70vh] overflow-y-auto pr-1">
-        {isLoading ? <div className="py-10"><Spinner label="Loading headlines…" /></div>
+      <div className="flex flex-col">
+        {isLoading ? <SkeletonRows rows={6} />
           : items.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500">
-              {gdelt.isFetching ? 'Searching…' : 'No headlines in the last 60 days contain this.'}
-            </div>
+            <EmptyNote>{gdelt.isFetching ? 'Searching…' : 'No headlines in the last 60 days contain this.'}</EmptyNote>
           ) : items.map((i) => (
-            <div key={i.id} className="py-2.5">
-              <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                <span className="text-slate-400 font-semibold">{i.source}</span>
-                <span>·</span>
+            <article key={i.id} className="py-3 border-b border-rule last:border-0">
+              <a href={i.url} target="_blank" rel="noopener noreferrer"
+                className={`text-[15px] leading-snug hover:underline ${headlineClass(i)}`} lang={i.language}>
+                {i.title}
+              </a>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[12px] text-faint">
+                <span className="text-muted">{i.source}</span>
+                <span aria-hidden="true">·</span>
                 <span title={itemTime(i).title}>{itemTime(i).text}</span>
                 <GenreBadge genre={i.genre} />
               </div>
-              <a href={i.url} target="_blank" rel="noopener noreferrer"
-                className={`text-[13px] ${headlineClass(i)} hover:text-cyan-300 leading-snug inline-flex gap-1`} lang={i.language}>
-                {i.title} <ExternalLink className="w-3 h-3 mt-1 flex-shrink-0 opacity-40" />
-              </a>
               <MentionChips mentions={i.mentions} onOpen={onOpenEntity} />
-            </div>
+            </article>
           ))}
       </div>
     </div>

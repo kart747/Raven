@@ -7,12 +7,12 @@ const TITLE = {
 };
 
 /** Text colour for a headline: grey unless it is reporting. */
-export const headlineClass = (item) => (item.genre ? 'text-slate-500' : 'text-slate-100');
+export const headlineClass = (item) => (item.genre ? 'text-faint' : 'text-ink');
 
 export default function GenreBadge({ genre }) {
   if (!genre) return null;
   return (
-    <span title={TITLE[genre]} className="px-1 rounded border border-slate-700 text-slate-500 uppercase tracking-wider text-[9px] font-bold">
+    <span title={TITLE[genre]} className="px-1.5 rounded border border-rule text-faint text-[11px] font-semibold">
       {LABEL[genre] || genre}
     </span>
   );

@@ -1,21 +1,17 @@
-const STYLE = {
-  mp: 'border-rose-800/50 text-rose-300',
-  rs: 'border-fuchsia-800/50 text-fuchsia-300',
-  mla: 'border-violet-800/50 text-violet-300',
-  person: 'border-slate-700 text-slate-400',
-  party: 'border-amber-800/50 text-amber-300',
-  purchaser: 'border-cyan-800/50 text-cyan-300',
-  state: 'border-slate-700 text-slate-300',
-};
+import { partyColour } from '../../lib/parties';
 
-/** Raven entities named in a headline; each opens its profile. */
+const KIND = { mp: 'MP', rs: 'RS', mla: 'MLA', purchaser: 'Bond buyer' };
+
+/** Raven entities named in a headline; each opens its profile (people found automatically open their news). */
 export default function MentionChips({ mentions, onOpen }) {
   if (!mentions?.length) return null;
   return (
-    <div className="flex flex-wrap gap-1 mt-1">
+    <div className="flex flex-wrap gap-1.5 mt-1.5">
       {mentions.map((m) => (
         <button key={`${m.kind}-${m.ref}`} onClick={() => onOpen(m)}
-          className={`px-1.5 py-0.5 rounded border text-[10px] hover:bg-slate-800 ${STYLE[m.kind]}`}>
+          className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-rule bg-surface text-[12px] text-ink-2 hover:border-rule-strong hover:text-ink">
+          {m.kind === 'party' && <span className="w-2 h-2 rounded-full" style={{ background: partyColour(m.ref) }} aria-hidden="true" />}
+          {KIND[m.kind] && <span className="text-faint">{KIND[m.kind]}</span>}
           {m.label}
         </button>
       ))}
