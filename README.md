@@ -72,7 +72,7 @@ Each source keeps its own licence. Raven stores derived records, not copies of t
 
 ## Quick start
 
-You need Python 3.13+, Node 20+, and git.
+You need Python 3.13+, Node 20+, and git. For a short walkthrough, including troubleshooting, see [HOW_TO_RUN.md](HOW_TO_RUN.md).
 
 ```bash
 git clone https://github.com/kart747/Raven.git && cd Raven
