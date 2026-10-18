@@ -46,7 +46,8 @@ def get_donations(
     funding_type: str = None,
     search: str = None,
     limit: int = 100,
-    offset: int = 0
+    offset: int = 0,
+    sort: str = "amount",
 ):
     query = db.query(
         models.Donation,
@@ -73,8 +74,12 @@ def get_donations(
             )
         )
     
-    # Order by amount descending as default
-    query = query.order_by(desc(models.Donation.amount))
+    # Largest first, newest first among equal amounts (most bonds are exactly ₹1 Cr); or by date
+    D = models.Donation
+    query = query.order_by(*{
+        "newest": (desc(D.date), desc(D.amount), desc(D.id)),
+        "oldest": (D.date, desc(D.amount), D.id),
+    }.get(sort, (desc(D.amount), desc(D.date), desc(D.id))))
     
     # Clone query for count
     total_count = query.order_by(None).with_entities(func.count(models.Donation.id)).scalar()

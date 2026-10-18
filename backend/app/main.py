@@ -229,13 +229,14 @@ def read_donations(
     year: Optional[int] = Query(None, description="Filter by fiscal year (April-March, start year)"),
     funding_type: Optional[str] = Query(None, description="Filter by funding type"),
     search: Optional[str] = Query(None, description="Search donors or parties"),
+    sort: str = Query("amount", pattern="^(amount|newest|oldest)$", description="amount (largest first), newest or oldest"),
     limit: int = Query(100, ge=1, le=MAX_PAGE),
     offset: int = Query(0, ge=0),
     export_csv: bool = Query(False, description="Export as CSV"),
     db: Session = Depends(get_db)
 ):
     """Retrieve donations with filtering, searching, and CSV export."""
-    filters = dict(party_id=party_id, donor_id=donor_id, year=year, funding_type=funding_type, search=search)
+    filters = dict(party_id=party_id, donor_id=donor_id, year=year, funding_type=funding_type, search=search, sort=sort)
     if export_csv:
         results, _ = crud.get_donations(db, **filters, limit=MAX_EXPORT_ROWS, offset=0)
         return csv_response(results, DONATION_CSV_COLUMNS, "raven_donations.csv")
