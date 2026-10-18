@@ -12,6 +12,8 @@ export default function NewsSearch({ query, onOpenEntity, onClear }) {
   const gdelt = useNewsSearch(query);
   const { data, isLoading } = useLive({ q: query, limit: 60 });
   const items = data?.data || [];
+  const lower = query.trim().toLowerCase();
+  const alsoNamed = (data?.matched || []).filter((m) => m.label.toLowerCase() !== lower).slice(0, 3);
   const members = [
     ...(found?.mps?.items || []).map((m) => ({ kind: 'mp', ref: m.id, label: m.name, what: `MP · ${m.constituency}` })),
     ...(found?.rajya_sabha?.items || []).map((m) => ({ kind: 'rs', ref: m.id, label: m.name, what: `Rajya Sabha · ${m.state}` })),
@@ -42,7 +44,8 @@ export default function NewsSearch({ query, onOpenEntity, onClear }) {
           : gdelt.data?.status === 'ok' || gdelt.data?.status === 'fresh'
             ? `Searched GDELT ${timeAgo(gdelt.data.searched_at)}${gdelt.data.new_items ? `, ${gdelt.data.new_items} new` : ''}. `
             : gdelt.data ? `GDELT search unavailable right now (${gdelt.data.status}); showing Raven's feeds. ` : ''}
-        Headlines containing every word you typed; read the story on the publisher's site.
+        Headlines containing every word you typed{alsoNamed.length ? <>, or naming someone whose name matches in any spelling (<span className="text-ink-2">{alsoNamed.map((m) => m.label).join(', ')}</span>)</> : ''};
+        read the story on the publisher's site.
       </p>
 
       <div className="flex flex-col">

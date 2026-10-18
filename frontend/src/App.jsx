@@ -201,6 +201,7 @@ export default function App() {
         <SearchPalette
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
+          onOpenNews={(name) => setHash({ tab: 'live', news: name })}
           onOpenDonor={setDonorId}
           onOpenNgo={setNgoId}
           onOpenState={(state) => setHash({ tab: null, state })}

@@ -4,6 +4,7 @@ import { useDebounced, useSearch } from '../lib/queries';
 import { useT } from '../lib/i18n';
 
 const GROUPS = [
+  { key: 'in_the_news', label: 'In the news' },
   { key: 'parties', label: 'Parties' },
   { key: 'purchasers', label: 'Bond purchasers' },
   { key: 'candidates', label: 'Candidates and MLAs' },
@@ -22,12 +23,15 @@ function describe(group, item) {
     case 'mps': return { title: item.name, sub: `${item.constituency}, ${item.state} · ${item.party}` };
     case 'rajya_sabha': return { title: item.name, sub: `${item.state} · ${item.party || 'No party'}${item.is_minister ? ' · Minister' : ''}` };
     case 'questions': return { title: item.title, sub: `${item.date} · ${item.representative}`, href: item.official_url };
+    case 'in_the_news': return { title: item.name, sub: `Named in ${item.headlines} headlines · opens their latest news` };
+    case 'news': return { title: `Search the news for “${item.name}”`, sub: 'Headlines from publishers’ feeds and GDELT, in any spelling of the name' };
     default: return { title: '' };
   }
 }
 
-/** Search across every dataset. Opens with the header button or the "/" key; arrow keys and Enter pick a result. */
-export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, onOpenParty, onOpenMp, onOpenRs, onOpenCandidate }) {
+/** Search across every dataset and the people in the news. Opens with the header button or the "/" key; arrow keys
+ * and Enter pick a result. The last row always searches the news for what was typed. */
+export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, onOpenParty, onOpenMp, onOpenRs, onOpenCandidate, onOpenNews }) {
   const t = useT();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
@@ -36,9 +40,11 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
   const debounced = useDebounced(q, 250);
   const { data, isFetching, isError } = useSearch(debounced);
 
-  const results = useMemo(() => (data && debounced.trim().length >= 2
-    ? GROUPS.flatMap(({ key }) => (data[key]?.items || []).map((item) => ({ group: key, item, ...describe(key, item) })))
-    : []), [data, debounced]);
+  const typed = debounced.trim();
+  const newsRow = typed.length >= 3 ? [{ group: 'news', item: { id: 'news', name: typed }, ...describe('news', { name: typed }) }] : [];
+  const results = useMemo(() => (data && typed.length >= 2
+    ? [...GROUPS.flatMap(({ key }) => (data[key]?.items || []).map((item) => ({ group: key, item, ...describe(key, item) }))), ...newsRow]
+    : []), [data, typed]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setActive(0), [results]);
 
   useEffect(() => {
@@ -55,6 +61,7 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
 
   const choose = (r) => {
     if (r.href) { window.open(r.href, '_blank', 'noopener'); return; }
+    if (r.group === 'in_the_news' || r.group === 'news') { onOpenNews(r.item.name); onClose(); return; }
     const open = { parties: onOpenParty, purchasers: onOpenDonor, ngos: onOpenNgo, mps: onOpenMp, rajya_sabha: onOpenRs, candidates: onOpenCandidate }[r.group];
     open?.(r.item.id);
     onClose();
@@ -87,13 +94,13 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
             <p className="px-6 py-8 text-center text-[13px] text-muted">Search failed. The Raven API may be offline.</p>
           ) : data && results.length === 0 ? (
             <p className="px-6 py-8 text-center text-[13px] text-muted">No matches for “{debounced}”.</p>
-          ) : data && GROUPS.map(({ key, label }) => (data[key]?.items?.length ? (
+          ) : data && [...GROUPS, ...(newsRow.length ? [{ key: 'news', label: 'News' }] : [])].map(({ key, label }) => ((key === 'news' || data[key]?.items?.length) ? (
             <div key={key} className="mb-1" role="group" aria-label={label}>
               <div className="px-4 pt-2 pb-1 text-[12px] font-semibold text-muted flex justify-between">
                 <span>{label}</span>
-                <span className="num font-normal text-faint">{data[key].total.toLocaleString('en-IN')}</span>
+                {key !== 'news' && <span className="num font-normal text-faint">{data[key].total.toLocaleString('en-IN')}</span>}
               </div>
-              {data[key].items.map((item) => {
+              {(key === 'news' ? [newsRow[0].item] : data[key].items).map((item) => {
                 index += 1;
                 const i = index;
                 const r = results[i];

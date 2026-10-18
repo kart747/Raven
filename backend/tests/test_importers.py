@@ -693,6 +693,43 @@ def test_unrest_headlines_are_found_by_their_words_and_foreign_or_sporting_sense
     assert level(big_stories=1, top_outlets=11, share=0.02, baseline=None, headlines=12) == "high"
 
 
+def test_names_compare_equal_in_any_common_spelling_but_different_names_stay_apart():
+    from app.live.names import key, name_matches, sound
+    same = [("Abhijeet", "Abhijit"), ("Deepak", "Dipak"), ("Sharma", "Sarma"), ("Vijay", "Bijay"), ("Saurav", "Sourav"),
+            ("Mukherjee", "Mukkherjee"), ("Sanjay", "Sanjai"), ("Zubeen", "Zubin")]
+    assert [(a, b) for a, b in same if sound(a) != sound(b)] == []
+    assert sound("Rahul") != sound("Rohit") and sound("Sita") != sound("Gita") and sound("Amit") != sound("Amitabh")
+    assert key("Abhijeet Dipke") == key("Abhijit Dipke") and key("M.K. Stalin") == key("MK Stalin") == "mk stalin"
+    assert name_matches("abhijit dipke", "Abhijeet Dipke") and name_matches("dipke", "Abhijeet Dipke")
+    assert name_matches("abhi dip", "Abhijeet Dipke") and not name_matches("dipak", "Abhijeet Dipke")
+
+
+def test_news_search_finds_headlines_naming_someone_spelled_differently(tmp_path):
+    import datetime as dt
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import models
+    from app.database import Base
+    from app.live.lookup import matching
+    from app.main import _live_query
+    engine = create_engine(f"sqlite:///{tmp_path / 'live.db'}")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    db.add(models.LiveSource(key="x", name="X", category="national", url="https://x.in/feed", consecutive_failures=0, items_total=0))
+    when = dt.datetime(2026, 10, 18, 9)
+    titles = ["Abhijeet Dipke detained ahead of protest", "Abhijeet Dipke gets bail", "Abhijit Dipke speaks", "Unrelated news"]
+    for n, title in enumerate(titles, 1):
+        db.add(models.LiveItem(id=n, source_key="x", url=f"https://x.in/{n}", title=title, published_at=when,
+                               fetched_at=when, category="national", language="en"))
+        if "Dipke" in title:
+            db.add(models.LiveMention(item_id=n, kind="person", ref="abijit dipke", label=title.split(" ")[0] + " Dipke"))
+    db.commit()
+    found = {i.title for i in _live_query(db, q="abhijit dipke")}
+    assert found == set(titles[:3])                                   # not just the one spelled as typed
+    assert [m["ref"] for m in matching(db, "abhijit dipke", min_headlines=2)] == ["abijit dipke"]
+    assert matching(db, "abc") == []                                  # too short to look up
+
+
 def test_unreadable_robots_txt_is_not_reported_as_disallowed_and_is_retried_soon(monkeypatch):
     import requests
     from app.live import poller
@@ -779,7 +816,7 @@ def test_people_in_headlines_keep_full_names_and_drop_places_and_organisations()
     tags = t.tag("Rahul Gandhi meets Ys Jagan Mohan Reddy")
     found = ["Rahul Gandhi", "Jagan Mohan Reddy", "Dhruv Rathee"]
     # members keep their exact-match tags; only the others become "person" mentions
-    assert person_mentions(found, tags, t) == [("person", "dhruv rathee", "Dhruv Rathee")]
+    assert person_mentions(found, tags, t) == [("person", key("Dhruv Rathee"), "Dhruv Rathee")]
 
 
 def test_people_found_twice_are_matched_exactly_where_the_model_missed_them():

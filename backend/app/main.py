@@ -29,6 +29,7 @@ from .cache import cached
 from .database import ensure_schema, get_db, SessionLocal
 from .pib_ingest import PIB_FEEDS, get_cached_pib_releases
 from .import_member_terms import career as member_career
+from .live.lookup import matching
 from .live.sources import BY_KEY as LIVE_SOURCE_KEYS
 from .seats import alias as seat_alias
 from .seed import seed_db
@@ -1397,8 +1398,14 @@ def _live_query(db, category=None, source=None, kind=None, ref=None, q=None, lan
     if source:
         query = query.filter(L.source_key == source)
     if q:
-        for word in q.split()[:6]:
-            query = query.filter(L.title.ilike(f"%{word}%"))
+        # Every typed word in the title, or a headline naming someone whose name matches in any spelling
+        words = and_(*[L.title.ilike(f"%{word}%") for word in q.split()[:6]])
+        named = matching(db, q)
+        if named:
+            M = models.LiveMention
+            ids = db.query(M.item_id).filter(or_(*[and_(M.kind == m["kind"], M.ref == m["ref"]) for m in named]))
+            words = or_(words, L.id.in_(ids))
+        query = query.filter(words)
     if kind and ref:
         query = query.join(models.LiveMention, models.LiveMention.item_id == L.id)\
             .filter(models.LiveMention.kind == kind, models.LiveMention.ref == ref)
@@ -1424,7 +1431,10 @@ def read_live(
                                      and_(L.published_at == cursor.published_at, L.id < cursor.id)))
     items = query.order_by(desc(L.published_at), desc(L.id)).limit(limit).all()
     # The stream continues from the newest item collected, which need not be the newest by publication time
-    return {"data": _live_dicts(db, items), "latest_id": db.query(func.max(L.id)).scalar() or 0}
+    out = {"data": _live_dicts(db, items), "latest_id": db.query(func.max(L.id)).scalar() or 0}
+    if q:   # the names the search also matched, so the UI can say "also matching Abhijeet Dipke"
+        out["matched"] = [{k: m[k] for k in ("kind", "ref", "label")} for m in matching(db, q, min_headlines=2)]
+    return out
 
 
 @app.get("/api/v1/live/rss")
@@ -1768,6 +1778,11 @@ def search_everything(
         "total": rs.order_by(None).count(),
         "items": [_rs_dict(m) for m in rs.order_by(R.name).limit(per_group)],
     }
+
+    # People the news names who have no Raven record (actors, judges, officials...), in any spelling of their name
+    in_news = matching(db, q.strip(), kinds=("person",), limit=50, min_headlines=2)
+    out["in_the_news"] = {"total": len(in_news),
+                          "items": [{"id": m["ref"], "name": m["label"], "headlines": m["headlines"]} for m in in_news[:per_group]]}
 
     questions = db.query(models.ParliamentQuestion).filter(models.ParliamentQuestion.title.ilike(like))
     out["questions"] = {

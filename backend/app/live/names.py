@@ -86,9 +86,25 @@ def _display_word(w: str) -> str:
     return w.capitalize() if w.isupper() and len(w) > 2 else w
 
 
+def sound(word: str) -> str:
+    """A spelling-tolerant form of one romanised Indian name: "Abhijeet" and "Abhijit", "Deepak" and "Dipak",
+    "Sharma" and "Sarma", "Vijay" and "Bijay", "Saurav" and "Sourav" all compare equal. Close enough that different
+    spellings of a name meet, not so loose that different names do (vowels other than long/short pairs are kept)."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    for a, b in (("ph", "f"), ("ee", "i"), ("ii", "i"), ("oo", "u"), ("uu", "u"), ("aa", "a"), ("au", "o"),
+                 ("ou", "o"), ("ow", "o"), ("w", "v"), ("z", "j"), ("q", "k"), ("ck", "k"), ("x", "ks"), ("v", "b")):
+        w = w.replace(a, b)
+    w = re.sub(r"([bcdgjkprst])h", r"\1", w)        # aspirates: bh, dh, sh, th, kh, gh, ch, jh
+    w = re.sub(r"(.)\1+", r"\1", w)                 # doubled letters: Mukkherjee, Mamatta
+    if len(w) > 3:
+        w = re.sub(r"y$", "i", w)                    # Sanjay, Sanjai
+        w = re.sub(r"a$", "", w)                     # Krishna, Krishn
+    return w
+
+
 def key(name: str) -> str:
-    """The same person written in different case, punctuation or spacing of initials compares equal:
-    "M.K. Stalin", "M K Stalin" and "MK Stalin" are all "mk stalin"."""
+    """The same person written in different case, punctuation, spacing of initials or spelling compares equal:
+    "M.K. Stalin", "M K Stalin" and "MK Stalin" are all "mk stalin"; "Abhijeet Dipke" and "Abhijit Dipke" are one."""
     out, initials = [], ""
     for w in _WORD.findall(name.replace(".", " ")):
         if len(w) == 1:
@@ -97,8 +113,16 @@ def key(name: str) -> str:
         if initials:
             out.append(initials)
             initials = ""
-        out.append(w.lower())
+        out.append(sound(w))
     return " ".join(out + [initials] if initials else out)
+
+
+def name_matches(query: str, label: str) -> bool:
+    """Whether a typed name matches a person's name, spelling-tolerantly: every typed word starts a word of the
+    name ("abhijit dipke", "dipke" and "abhi dip" all match "Abhijeet Dipke")."""
+    typed = [sound(w) for w in _WORD.findall(query) if len(w) >= 2]
+    words = key(label).split()
+    return bool(typed) and all(any(n.startswith(t) for n in words) for t in typed if t)
 
 
 def _model():

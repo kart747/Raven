@@ -29,6 +29,7 @@ from ..database import SessionLocal, ensure_schema
 from .. import models
 from .poller import fetch_gdelt, gdelt_paused_for, now, store
 from .sources import BY_KEY
+from .lookup import matching
 from .tagger import Tagger, normalise
 
 SOURCE = BY_KEY["gdelt-people"]
@@ -204,7 +205,15 @@ def search_news(phrase: str) -> dict:
         last = _searched.get(wanted)
         if last and now() - last < datetime.timedelta(minutes=SEARCH_REFRESH_MINUTES):
             return {"status": "fresh", "new_items": 0, "searched_at": last.isoformat() + "Z"}
-    status, items = fetch_gdelt({"query": query([phrase]), "mode": "artlist", "format": "json",
+    db = SessionLocal()
+    try:
+        # Other spellings the news uses for this name ("abhijit dipke" -> "Abhijeet Dipke") are searched too
+        spellings = [phrase] + [m["label"] for m in matching(db, phrase, kinds=("person",), limit=3, min_headlines=2)
+                                if normalise(m["label"]) != wanted]
+    finally:
+        db.close()
+    wanted_all = [normalise(p) for p in spellings]
+    status, items = fetch_gdelt({"query": query(spellings), "mode": "artlist", "format": "json",
                                  "maxrecords": "75", "timespan": "14d", "sort": "datedesc"})
     if status != "ok":
         return {"status": status, "new_items": 0, "searched_at": None, **_retry(status)}
@@ -212,7 +221,7 @@ def search_news(phrase: str) -> dict:
     tagger, _ = _members()
     db = SessionLocal()
     try:
-        contains = lambda title, tags: wanted in normalise(title)  # noqa: E731
+        contains = lambda title, tags: any(w in normalise(title) for w in wanted_all)  # noqa: E731
         added = store(db, SEARCH_SOURCE, items, seen, tagger, keep=contains) if items else 0
         source = db.get(models.LiveSource, SEARCH_SOURCE.key)
         if source is None:
