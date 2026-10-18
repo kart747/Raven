@@ -62,14 +62,15 @@ export default function App() {
   const setMpId = (id) => setHash({ mp: id });
   const setCandidateId = (id) => setHash({ cand: id });
   const setRsId = (id) => setHash({ rs: id });
-  // Live headline tags -> the matching profile
-  const openEntity = ({ kind, ref }) => {
+  // Live headline tags -> the matching profile; people with no Raven record -> their news
+  const openEntity = ({ kind, ref, label }) => {
     if (kind === 'mp') setMpId(Number(ref));
     else if (kind === 'rs') setRsId(Number(ref));
     else if (kind === 'mla') setCandidateId(Number(ref));
     else if (kind === 'party') setPartyId(ref);
     else if (kind === 'purchaser') setDonorId(Number(ref));
     else if (kind === 'state') setHash({ tab: null, state: ref });
+    else if (kind === 'person') setHash({ tab: 'live', news: label || ref });
   };
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -163,7 +164,7 @@ export default function App() {
           <Overview hash={hash} setHash={setHash} selectedState={selectedState}
             open={{ donor: setDonorId, party: setPartyId, mp: setMpId, candidate: setCandidateId, rs: setRsId, entity: openEntity }} />
         )}
-        {activeTab === 'live' && <LivePanel onOpenEntity={openEntity} />}
+        {activeTab === 'live' && <LivePanel onOpenEntity={openEntity} search={hash.news || ''} onSearch={(q) => setHash({ news: q || null })} />}
         {activeTab === 'parties' && <PartyScoreboard onOpenParty={setPartyId} />}
         {activeTab === 'donations' && <ElectoralBonds onOpenDonor={setDonorId} onOpenParty={setPartyId} />}
         {activeTab === 'candidates' && (

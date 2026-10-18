@@ -33,6 +33,20 @@ function Trending({ kind, refId }) {
   );
 }
 
+/** What the GDELT search for this member did, in words: so an empty list reads as "no news" only when the search
+ * actually ran. */
+function searchNote(search) {
+  if (search.isFetching && !search.data) return 'Searching the news for headlines naming them…';
+  const d = search.data;
+  if (search.isError) return 'The news search could not be reached; showing headlines from publishers\' feeds.';
+  if (!d) return '';
+  if (d.status === 'no distinctive name') return 'Their name is too common or too short to search the news reliably; showing headlines from publishers\' feeds that name them.';
+  if (d.status === 'ok' || d.status === 'fresh') return d.searched_at ? `News searched ${timeAgo(d.searched_at)}.` : '';
+  const when = d.retry_in ? ` Raven will search again in about ${Math.max(1, Math.round(d.retry_in / 60))} min.` : '';
+  const last = d.searched_at ? ` Last searched ${timeAgo(d.searched_at)}.` : '';
+  return `The news search (GDELT) is limiting requests right now, so this shows headlines from publishers' feeds only.${last}${when}`;
+}
+
 /** Recent headlines naming this entity (exact name match), for profile windows. For MPs, Rajya Sabha members and
  * MLAs, opening the profile also searches GDELT for new headlines naming them. */
 export default function InTheNews({ kind, refId, title = 'In the news' }) {
@@ -53,7 +67,10 @@ export default function InTheNews({ kind, refId, title = 'In the news' }) {
       <Trending kind={kind} refId={refId} />
       {items.length === 0 ? (
         <p className="text-[13px] text-muted py-2">
-          {member && search.isFetching ? 'Searching news for headlines naming them…' : 'No recent headlines name this exactly.'}
+          {member && search.isFetching ? 'Searching news for headlines naming them…'
+            : member && !['ok', 'fresh'].includes(search.data?.status)
+              ? 'No headlines from publishers\' feeds name them yet; the news search has not run (see below).'
+              : 'No headlines in the last 14 days name them exactly.'}
         </p>
       ) : (
         <div className="flex flex-col">
@@ -73,8 +90,7 @@ export default function InTheNews({ kind, refId, title = 'In the news' }) {
       <p className="text-[12px] text-faint mt-2">
         Headlines from public feeds{member ? ' and GDELT' : ''} that name this exactly; may include others with the same name.
         Opinion pieces are in grey and not counted.
-        {member && search.data?.searched_at && search.data.status !== 'no distinctive name'
-          && ` News searched ${timeAgo(search.data.searched_at)}.`}
+        {member && ` ${searchNote(search)}`}
       </p>
     </div>
   );

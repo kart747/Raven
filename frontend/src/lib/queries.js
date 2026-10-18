@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiGet, apiPost } from '../api';
+import { apiGet, apiPost, apiUrl } from '../api';
 
 // One hook per API resource so caching and loading/error states are shared across components.
 
@@ -144,6 +144,12 @@ export const useCandidateProfile = (id) =>
 export const useLive = (params) =>
   useQuery({ queryKey: ['live', params], queryFn: () => apiGet('/api/v1/live', params), refetchInterval: 5 * 60 * 1000 });
 
+// A news search that didn't run (GDELT busy) says when to ask again; ask then, while the view is open
+const retryWhenBusy = (query) => {
+  const wait = query.state.data?.retry_in;
+  return wait ? Math.min(Math.max(wait, 60), 15 * 60) * 1000 : false;
+};
+
 /** Asks the API to search GDELT now for headlines naming an MP, Rajya Sabha member or MLA (at most hourly per member),
  * then reloads that member's headlines if any were added. */
 export function useMemberNewsSearch(kind, ref) {
@@ -153,6 +159,7 @@ export function useMemberNewsSearch(kind, ref) {
     enabled: kind === 'mp' || kind === 'rs' || kind === 'mla',
     staleTime: 60 * 60 * 1000,
     retry: false,
+    refetchInterval: retryWhenBusy,
     queryFn: async () => {
       const result = await apiPost('/api/v1/live/member-news', { kind, ref });
       if (result.new_items > 0) {
@@ -173,6 +180,7 @@ export function useNewsSearch(q) {
     enabled: q.trim().length >= 3,
     staleTime: 60 * 60 * 1000,
     retry: false,
+    refetchInterval: retryWhenBusy,
     queryFn: async () => {
       const result = await apiPost('/api/v1/live/search-news', { q });
       if (result.new_items > 0) queryClient.invalidateQueries({ queryKey: ['live'] });
@@ -189,6 +197,31 @@ export const useLiveTrending = (hours = 24) =>
 
 export const useLiveStories = (params) =>
   useQuery({ queryKey: ['live-stories', params], queryFn: () => apiGet('/api/v1/live/stories', params), refetchInterval: 2 * 60 * 1000 });
+
+/** Protests and unrest in the news: level against the week before, the widest-carried stories and the states named. */
+export const useLiveUnrest = (hours = 24) =>
+  useQuery({ queryKey: ['live-unrest', hours], queryFn: () => apiGet('/api/v1/live/unrest', { hours }), refetchInterval: 2 * 60 * 1000 });
+
+/** Keeps the front page's news current: listens for headlines as Raven collects them and reloads stories, people
+ * and unrest a few seconds after a batch arrives (the 2-minute refresh still runs if the stream drops). */
+export function useLiveUpdates() {
+  const client = useQueryClient();
+  const [state, setState] = useState({ connected: false, updatedAt: null });
+  useEffect(() => {
+    let timer = null;
+    const reload = () => {
+      timer = null;
+      ['live-stories', 'live-trending', 'live-unrest'].forEach((k) => client.invalidateQueries({ queryKey: [k] }));
+      setState((s) => ({ ...s, updatedAt: Date.now() }));
+    };
+    const es = new EventSource(apiUrl('/api/v1/live/stream', { after: 0 }));
+    es.onopen = () => setState((s) => ({ ...s, connected: true }));
+    es.onerror = () => setState((s) => ({ ...s, connected: false }));
+    es.addEventListener('item', () => { if (!timer) timer = setTimeout(reload, 5000); });
+    return () => { es.close(); if (timer) clearTimeout(timer); };
+  }, [client]);
+  return state;
+}
 
 export const useLiveStates = (hours = 24) =>
   useQuery({ queryKey: ['live-states', hours], queryFn: () => apiGet('/api/v1/live/states', { hours }), refetchInterval: 5 * 60 * 1000 });

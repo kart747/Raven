@@ -1,11 +1,28 @@
+import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { num } from '../../lib/format';
-import { useLiveStories, useLiveTrending } from '../../lib/queries';
-import { itemTime } from '../../lib/time';
+import { useLiveStories, useLiveTrending, useLiveUpdates } from '../../lib/queries';
+import { itemTime, timeAgo } from '../../lib/time';
 import { EmptyNote, ErrorNote, Skeleton } from '../ui/Panel';
 import SourceNote from '../ui/SourceNote';
 
-const ROLE = { mp: 'Lok Sabha MP', rs: 'Rajya Sabha', mla: 'MLA', person: '' };
+const ROLE = { mp: 'Lok Sabha MP', rs: 'Rajya Sabha', mla: 'MLA', person: 'News' };
+
+/** Whether the front page's news is live: headlines arrive as Raven collects them, and when it last refreshed. */
+export function LiveStatus() {
+  const { connected, updatedAt } = useLiveUpdates();
+  const { dataUpdatedAt } = useLiveStories({ hours: 12, limit: 6 });
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
+  const last = Math.max(updatedAt || 0, dataUpdatedAt || 0);
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-muted"
+      title={connected ? 'New headlines appear as Raven collects them' : 'Reconnecting; the news also refreshes every 2 minutes'}>
+      <span className={`w-2 h-2 rounded-full ${connected ? 'bg-pos' : 'bg-rule-strong'}`} aria-hidden="true" />
+      {connected ? 'Live' : 'Refreshing every 2 minutes'}{last ? ` · updated ${timeAgo(new Date(last).toISOString())}` : ''}
+    </span>
+  );
+}
 
 function Byline({ story }) {
   const t = itemTime(story.lead);
@@ -67,7 +84,7 @@ function Stories({ onOpenLive }) {
   );
 }
 
-/** Who the news is naming most today. Members of Parliament and MLAs open their records. */
+/** Who the news is naming most today. Members of Parliament and MLAs open their records; anyone else opens their news. */
 function Named({ onOpenEntity }) {
   const { data, isLoading, isError, refetch } = useLiveTrending(24);
   const people = (data?.people || []).slice(0, 10);
@@ -77,21 +94,20 @@ function Named({ onOpenEntity }) {
       <h2 id="named-title" className="font-serif text-[20px] font-semibold text-ink">Named in the news today</h2>
       <p className="mt-1 text-[12px] text-faint">
         People named most in news headlines in the last 24 hours{data ? `, out of ${num(data.headlines)} headlines` : ''}.
-        Members of Parliament and MLAs open their declared records.
+        Members of Parliament and MLAs open their declared records; anyone else opens their latest news.
       </p>
       {isLoading ? <div className="mt-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-9 w-full mt-2" />)}</div>
         : isError ? <ErrorNote onRetry={refetch} />
           : !people.length ? <EmptyNote>Nobody is named by two or more publishers yet today.</EmptyNote> : (
             <ol className="mt-3">
               {people.map((p, n) => {
-                const Tag = p.kind === 'person' ? 'div' : 'button';
                 return (
                   <li key={`${p.kind}-${p.ref}`}>
-                    <Tag {...(Tag === 'button' ? { onClick: () => onOpenEntity({ kind: p.kind, ref: p.ref }) } : {})}
+                    <button onClick={() => onOpenEntity({ kind: p.kind, ref: p.ref, label: p.label })}
                       className="group w-full text-left grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-3 py-2 border-b border-rule">
                       <span className="num text-[12px] text-faint text-right">{n + 1}</span>
                       <span className="min-w-0">
-                        <span className={`block truncate text-[14px] font-semibold text-ink ${Tag === 'button' ? 'group-hover:underline' : ''}`}>{p.label}</span>
+                        <span className="block truncate text-[14px] font-semibold text-ink group-hover:underline">{p.label}</span>
                         <span className="relative block h-1 mt-1 bg-subtle rounded-sm overflow-hidden">
                           <span className={`block h-full ${p.kind === 'person' ? 'bg-rule-strong' : 'bg-accent'}`} style={{ width: `${(100 * p.headlines) / max}%` }} />
                         </span>
@@ -100,7 +116,7 @@ function Named({ onOpenEntity }) {
                         <span className="num block text-[13px] text-ink-2">{p.headlines}</span>
                         {ROLE[p.kind] && <span className="block text-[12px] leading-tight text-faint whitespace-nowrap">{ROLE[p.kind]}</span>}
                       </span>
-                    </Tag>
+                    </button>
                   </li>
                 );
               })}

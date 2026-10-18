@@ -7,7 +7,8 @@ import KeyFacts from './dashboard/KeyFacts';
 import LokSabhaHouse from './dashboard/LokSabhaHouse';
 import SectionTeasers from './dashboard/SectionTeasers';
 import StateDossier from './dashboard/StateDossier';
-import TodayDesk from './dashboard/TodayDesk';
+import TodayDesk, { LiveStatus } from './dashboard/TodayDesk';
+import UnrestDesk from './dashboard/UnrestDesk';
 
 const SeatMap = lazy(() => import('./SeatMap'));
 
@@ -23,20 +24,27 @@ export default function Overview({ hash, setHash, selectedState, open }) {
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-2 border-ink pb-2 -mb-4">
-        <span className="font-serif text-[15px] font-semibold text-ink">{today()}</span>
+        <span className="flex flex-wrap items-baseline gap-x-3">
+          <span className="font-serif text-[15px] font-semibold text-ink">{today()}</span>
+          <LiveStatus />
+        </span>
         <span className="text-[12px] text-muted">
           {t('notice.title')}{' '}
           <button onClick={() => setHash({ tab: 'sources' })} className="link">{t('overview.sources')}</button>
         </span>
       </div>
 
+      <UnrestDesk onOpenState={(state) => {
+        setHash({ state });
+        document.getElementById('state-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }} />
       <TodayDesk onOpenLive={() => setHash({ tab: 'live' })} onOpenEntity={open.entity} />
       <FindRepresentative onOpenMp={open.mp} onOpenCandidate={open.candidate} onOpenRs={open.rs} />
       <LokSabhaHouse onOpenMp={open.mp} />
       <SectionTeasers setHash={setHash} />
       <KeyFacts onNavigate={(link) => setHash(link)} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div id="state-map" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start scroll-mt-4">
         <div className="lg:col-span-7">
           {hash.map === 'seats' ? (
             <Suspense fallback={<div className="panel rounded-2xl min-h-[480px]" />}>

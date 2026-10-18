@@ -24,10 +24,14 @@ const LANGUAGES = [
 const KIND_LABEL = { party: 'Parties', purchaser: 'Bond purchasers', state: 'States' };
 const PERSON_KIND = { mp: 'MP', rs: 'RS', mla: 'MLA' };
 
-/** Headlines from public feeds as they arrive, linked to Raven's people, parties, companies and states. */
-export default function LivePanel({ onOpenEntity: openProfile, compact = false }) {
-  const [search, setSearch] = useState('');      // "news about anyone"
-  const [searchInput, setSearchInput] = useState('');
+/** Headlines from public feeds as they arrive, linked to Raven's people, parties, companies and states. The "news
+ * about anyone" search can be kept by the parent (in the URL) with `search` and `onSearch`. */
+export default function LivePanel({ onOpenEntity: openProfile, compact = false, search: searchProp, onSearch }) {
+  const [searchLocal, setSearchLocal] = useState('');      // "news about anyone"
+  const search = searchProp ?? searchLocal;
+  const setSearch = onSearch ?? setSearchLocal;
+  const [searchInput, setSearchInput] = useState(search);
+  useEffect(() => setSearchInput(search), [search]);
   const [category, setCategory] = useState('');
   const [language, setLanguage] = useState('');
   const [view, setView] = useState('stories');
@@ -42,7 +46,7 @@ export default function LivePanel({ onOpenEntity: openProfile, compact = false }
 
   // People found automatically have no profile: show their news instead
   const onOpenEntity = (m) => {
-    if (m.kind === 'person') { setSearch(m.label); setSearchInput(m.label); } else openProfile(m);
+    if (m.kind === 'person') setSearch(m.label); else openProfile(m);
   };
   const runSearch = (e) => { e.preventDefault(); setSearch(searchInput.trim().length >= 3 ? searchInput.trim() : ''); };
 
@@ -107,7 +111,7 @@ export default function LivePanel({ onOpenEntity: openProfile, compact = false }
         </form>
 
         {search ? (
-          <NewsSearch query={search} onOpenEntity={onOpenEntity} onClear={() => { setSearch(''); setSearchInput(''); }} />
+          <NewsSearch query={search} onOpenEntity={onOpenEntity} onClear={() => setSearch('')} />
         ) : (
         <>
         <Segmented className="self-start" label="View" value={view}
