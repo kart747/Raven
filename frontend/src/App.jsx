@@ -8,7 +8,7 @@ import LiveTicker from './components/dashboard/LiveTicker';
 import BondFlows from './components/dashboard/BondFlows';
 import KeyFacts from './components/dashboard/KeyFacts';
 import StateDossier from './components/dashboard/StateDossier';
-import { useApiStatus, useCandidateStateSummary, useDashboardStats, useNgoStateTotals, useParties } from './lib/queries';
+import { useApiStatus, useCandidateStateSummary, useDashboardStats, useNgoStateTotals } from './lib/queries';
 import { useTheme } from './lib/theme';
 import { API_BASE } from './api';
 
@@ -99,7 +99,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const { data: parties = [] } = useParties();
   const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useDashboardStats();
   const { data: stateStats = {} } = useCandidateStateSummary();
   const { data: mlaStats = {} } = useCandidateStateSummary('Vidhan Sabha');
@@ -225,7 +224,7 @@ export default function App() {
         <Suspense fallback={<TabFallback />}>
         {activeTab === 'live' && <LivePanel onOpenEntity={openEntity} />}
         {activeTab === 'parties' && <PartyScoreboard onOpenParty={setPartyId} />}
-        {activeTab === 'donations' && <DonationsTable parties={parties} onOpenDonor={setDonorId} />}
+        {activeTab === 'donations' && <DonationsTable onOpenDonor={setDonorId} />}
         {activeTab === 'candidates' && (
           <div className="flex flex-col gap-6">
             <CandidatesTable initialFilterState={selectedState} onOpenCandidate={setCandidateId} />

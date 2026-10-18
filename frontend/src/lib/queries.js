@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '../api';
 
@@ -208,4 +209,17 @@ export function useApiStatus() {
     staleTime: Infinity,
     refetchInterval: (query) => (query.state.status === 'error' ? 10000 : false),
   });
+}
+
+export const useDonations = (params) =>
+  useQuery({ queryKey: ['donations', params], queryFn: () => apiGet('/api/v1/donations', params), placeholderData: keepPreviousData });
+
+/** value, but only after it has stopped changing for `ms` (for search boxes that query the API) */
+export function useDebounced(value, ms = 300) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
 }

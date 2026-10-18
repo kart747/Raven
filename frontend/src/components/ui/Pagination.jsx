@@ -1,18 +1,27 @@
-const BTN =
-  'px-3.5 py-1.5 bg-slate-900 border border-slate-800 rounded-xl hover:border-slate-700 text-slate-300 hover:text-white ' +
-  'disabled:opacity-30 disabled:hover:border-slate-800 disabled:hover:text-slate-300 transition-all';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { BUTTON } from './Panel';
 
-export default function Pagination({ offset, limit, total, noun, onChange }) {
+/** "1–25 of 20,384" with previous/next. Shows a quiet "Updating" while the next page loads. */
+export default function Pagination({ offset, limit, total, noun, onChange, fetching = false }) {
+  const page = Math.floor(offset / limit) + 1;
+  const pages = Math.max(1, Math.ceil(total / limit));
   return (
-    <div className="flex items-center justify-between text-xs text-slate-400">
-      <div>
-        Showing <span className="font-bold text-white">{Math.min(total, offset + 1)}</span> to{' '}
-        <span className="font-bold text-white">{Math.min(total, offset + limit)}</span> of{' '}
-        <span className="font-bold text-white">{total.toLocaleString('en-IN')}</span> {noun}
+    <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted">
+      <div className="num">
+        {total === 0 ? `No ${noun}` : <>
+          <span className="text-ink font-semibold">{(offset + 1).toLocaleString('en-IN')}–{Math.min(total, offset + limit).toLocaleString('en-IN')}</span>
+          {' '}of <span className="text-ink font-semibold">{total.toLocaleString('en-IN')}</span> {noun}
+        </>}
+        {fetching && <span className="ml-2 text-faint">Updating…</span>}
       </div>
-      <div className="flex gap-2">
-        <button onClick={() => onChange(offset - limit)} disabled={offset === 0} className={BTN}>Previous</button>
-        <button onClick={() => onChange(offset + limit)} disabled={offset + limit >= total} className={BTN}>Next</button>
+      <div className="flex items-center gap-2">
+        <span className="num text-faint hidden sm:inline">Page {page.toLocaleString('en-IN')} of {pages.toLocaleString('en-IN')}</span>
+        <button onClick={() => onChange(Math.max(0, offset - limit))} disabled={offset === 0} className={BUTTON} aria-label="Previous page">
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" /> Previous
+        </button>
+        <button onClick={() => onChange(offset + limit)} disabled={offset + limit >= total} className={BUTTON} aria-label="Next page">
+          Next <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );
