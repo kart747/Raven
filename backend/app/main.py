@@ -86,6 +86,15 @@ def _search_next_member():
         logger.exception("Member news search failed")
 
 
+def _refresh_parliament():
+    """Daily: the latest sessions of both houses from sansad.in (settled sessions are read from the local cache)."""
+    from .import_sansad import run_import
+    try:
+        logger.info("Parliament refresh: %s", run_import())
+    except Exception:
+        logger.exception("Parliament refresh failed")
+
+
 def _refresh_legislative():
     """Weekly re-pull of Lok Sabha activity (the source CSVs update after each session)."""
     from .legislative_ingest import ingest_legislative_data
@@ -115,6 +124,8 @@ async def lifespan(app: FastAPI):
                               id="live_people_job", max_instances=1, coalesce=True)
     if os.getenv("ENABLE_SCHEDULED_INGEST") == "1":
         scheduler.add_job(_refresh_legislative, "interval", days=7, id="legislative_refresh_job")
+        scheduler.add_job(_refresh_parliament, "interval", days=1, id="parliament_refresh_job",
+                          max_instances=1, coalesce=True)
     scheduler.start()
     yield
     scheduler.shutdown()
@@ -1164,12 +1175,111 @@ def read_rajya_sabha(state: Optional[str] = Query(None), party_id: Optional[str]
             "source": "https://sansad.in/rs/members"}
 
 
+# Rajya Sabha questions (sansad.in, served from rsdoc.nic.in). Declared before /rajya-sabha/{member_id}.
+RS_QUESTION_CSV_COLUMNS = [
+    ("Session", "session_no"), ("Date", "date"), ("Title", "title"), ("Type", "question_type"),
+    ("Ministry", "ministry"), ("Asked by", "representative"), ("Official answer (PDF)", "official_url"),
+]
+
+
+def _rs_question_dict(q):
+    return {"id": q.id, "house": "Rajya Sabha", "session_no": q.session_no, "date": q.date, "title": q.title,
+            "question_type": q.question_type, "ministry": q.ministry, "representative": q.member_name,
+            "member_id": q.member_id, "official_url": q.official_url}
+
+
+def _during_lok_sabha(db, column, lok_sabha: Optional[int]):
+    """Filters for dates within a Lok Sabha's term (its first sitting to the next one's), from the session calendar."""
+    if not lok_sabha:
+        return []
+    S = models.ParliamentSession
+    start = db.query(func.min(S.start_date)).filter(S.house == "Lok Sabha", S.lok_sabha == lok_sabha).scalar()
+    end = db.query(func.min(S.start_date)).filter(S.house == "Lok Sabha", S.lok_sabha == lok_sabha + 1).scalar()
+    if not start:
+        return [column.is_(None)]          # calendar not loaded: match nothing rather than everything
+    return [column >= start] + ([column < end] if end else [])
+
+
+@app.get("/api/v1/rajya-sabha/questions")
+def read_rs_questions(
+    search: Optional[str] = Query(None, description="Words in the question title"),
+    ministry: Optional[str] = Query(None),
+    representative: Optional[str] = Query(None, description="Member name (partial match)"),
+    member_id: Optional[int] = Query(None, description="sansad.in member number"),
+    session_no: Optional[int] = Query(None),
+    lok_sabha: Optional[int] = Query(None, ge=15, le=18, description="Answered during this Lok Sabha's term"),
+    limit: int = Query(50, ge=1, le=MAX_PAGE),
+    offset: int = Query(0, ge=0),
+    export_csv: bool = Query(False),
+    db: Session = Depends(get_db),
+):
+    """Rajya Sabha questions since 2009, newest first, each linked to its official answer."""
+    R = models.RajyaSabhaQuestion
+    q = db.query(R).filter(*_during_lok_sabha(db, R.date, lok_sabha))
+    if search:
+        for word in search.split()[:6]:
+            q = q.filter(R.title.ilike(f"%{word}%"))
+    if ministry:
+        q = q.filter(R.ministry == ministry)
+    if representative:
+        q = q.filter(R.member_name.ilike(f"%{representative}%"))
+    if member_id is not None:
+        q = q.filter(R.member_id == member_id)
+    if session_no is not None:
+        q = q.filter(R.session_no == session_no)
+    total = q.order_by(None).with_entities(func.count(R.id)).scalar()
+    ordered = q.order_by(desc(R.date), desc(R.question_number), R.id)
+    if export_csv:
+        rows = (_rs_question_dict(x) for x in ordered.limit(MAX_EXPORT_ROWS).yield_per(5000))
+        return csv_response(rows, RS_QUESTION_CSV_COLUMNS, "raven_rajya_sabha_questions.csv")
+    return paged([_rs_question_dict(x) for x in ordered.offset(offset).limit(limit)], total, limit, offset)
+
+
+@app.get("/api/v1/rajya-sabha/questions/stats")
+@cached()
+def read_rs_question_stats(lok_sabha: Optional[int] = Query(None, ge=15, le=18), db: Session = Depends(get_db)):
+    R = models.RajyaSabhaQuestion
+    flt = _during_lok_sabha(db, R.date, lok_sabha)
+    n = func.count(R.id)
+    year = func.substr(R.date, 1, 4)
+    sitting = {i for (i,) in db.query(models.RajyaSabhaMember.id)}
+    askers = db.query(R.member_id, func.max(R.member_name), n).filter(*flt, R.member_id.isnot(None))\
+        .group_by(R.member_id).order_by(desc(n)).limit(10)
+    return {
+        "total": db.query(n).filter(*flt).scalar(),
+        "date_range": list(db.query(func.min(R.date), func.max(R.date)).filter(*flt).one()),
+        "by_ministry": [{"ministry": m, "count": c} for m, c in
+                        db.query(R.ministry, n).filter(*flt).group_by(R.ministry).order_by(desc(n)).limit(15)],
+        "by_year": [{"year": y, "count": c} for y, c in db.query(year, n).filter(*flt).group_by(year).order_by(year)],
+        "top_askers": [{"representative": name, "member_id": mid if mid in sitting else None, "count": c}
+                       for mid, name, c in askers],
+    }
+
+
+@app.get("/api/v1/rajya-sabha/questions/ministries")
+@cached()
+def read_rs_question_ministries(db: Session = Depends(get_db)):
+    R = models.RajyaSabhaQuestion
+    return [m for (m,) in db.query(R.ministry).filter(R.ministry.isnot(None)).distinct().order_by(R.ministry)]
+
+
 @app.get("/api/v1/rajya-sabha/{member_id}")
 def read_rajya_sabha_member(member_id: int, db: Session = Depends(get_db)):
     m = db.get(models.RajyaSabhaMember, member_id)
     if not m:
         raise HTTPException(status_code=404, detail="Member not found")
-    return _rs_dict(m)
+    R, B = models.RajyaSabhaQuestion, models.ParliamentBill
+    asked = db.query(R).filter(R.member_id == member_id)
+    n = func.count(R.id)
+    return {
+        **_rs_dict(m),
+        "questions_total": asked.order_by(None).count(),
+        "questions_since": db.query(func.min(R.date)).filter(R.member_id == member_id).scalar(),
+        "questions_by_ministry": [{"ministry": mi, "count": c} for mi, c in db.query(R.ministry, n)
+                                  .filter(R.member_id == member_id).group_by(R.ministry).order_by(desc(n)).limit(8)],
+        "recent_questions": [_rs_question_dict(x) for x in asked.order_by(desc(R.date), desc(R.question_number)).limit(30)],
+        "bills": [_bill_dict(b) for b in db.query(B).filter(B.member_id == member_id).order_by(desc(B.introduced_on))],
+    }
 
 
 # --- Party profile: money in, representatives, affidavits, parliament ---
@@ -1319,8 +1429,17 @@ def read_mp_profile(mp_id: int, db: Session = Depends(get_db)):
     q = db.query(Q).filter(asked_by)
     by_ministry = db.query(Q.ministry, func.count(Q.id)).filter(asked_by)\
         .group_by(Q.ministry).order_by(desc(func.count(Q.id))).limit(8).all()
-    bills = db.query(models.LegislativeBill).filter(models.LegislativeBill.introduced_by == mp.mp_name)\
-        .order_by(desc(models.LegislativeBill.introduced_on)).all()
+    PB = models.ParliamentBill
+    if db.query(PB.id).filter(PB.house == "Lok Sabha").first():      # read from sansad.in: current and complete
+        bills = [{"title": b.title, "status": b.status, "introduced_on": b.introduced_on,
+                  "official_url": b.text_url or b.source_url}
+                 for b in db.query(PB).filter(PB.house == "Lok Sabha", PB.introduced_by == mp.mp_name)
+                 .order_by(desc(PB.introduced_on))]
+    else:
+        bills = [{"title": b.bill_title, "status": b.current_status, "introduced_on": b.introduced_on,
+                  "official_url": b.official_url}
+                 for b in db.query(models.LegislativeBill).filter(models.LegislativeBill.introduced_by == mp.mp_name)
+                 .order_by(desc(models.LegislativeBill.introduced_on))]
     # A party can exist under its bond-data code and MyNeta's label; prefer the short code
     party = db.query(models.Party.id).filter(models.Party.name == mp.party_name)\
         .order_by(func.length(models.Party.id), models.Party.id).limit(1).scalar()
@@ -1353,8 +1472,7 @@ def read_mp_profile(mp_id: int, db: Session = Depends(get_db)):
         "questions_total": q.order_by(None).count(),
         "questions_by_ministry": [{"ministry": m, "count": n} for m, n in by_ministry],
         "recent_questions": [_question_dict(x) for x in q.order_by(desc(Q.date)).limit(30)],
-        "bills": [{"title": b.bill_title, "status": b.current_status, "introduced_on": b.introduced_on,
-                   "official_url": b.official_url} for b in bills],
+        "bills": bills,
         "notes": [
             "Affidavit matched by constituency and state (one MP per seat).",
             "Earlier terms are linked only when the seat, state and name all match; terms in a different seat are not shown.",
@@ -1820,6 +1938,166 @@ def read_question_ministries(db: Session = Depends(get_db)):
     return [m for (m,) in db.query(Q.ministry).filter(Q.ministry.isnot(None)).distinct().order_by(Q.ministry)]
 
 
+# --- Parliament: the latest session of each house, and bills (sansad.in) ---
+BILL_CSV_COLUMNS = [
+    ("Introduced in", "house"), ("Bill number", "number"), ("Year", "year"), ("Title", "title"), ("Type", "type"),
+    ("Category", "category"), ("Ministry", "ministry"), ("Introduced by", "introduced_by"),
+    ("Introduced on", "introduced_on"), ("Passed Lok Sabha", "passed_lok_sabha_on"),
+    ("Passed Rajya Sabha", "passed_rajya_sabha_on"), ("Assented", "assented_on"), ("Act", "act_number"),
+    ("Status on sansad.in", "status"), ("Text as introduced (PDF)", "text_url"), ("Text as passed (PDF)", "passed_url"),
+]
+_ENDED = ("withdrawn", "negatived", "removed", "lapsed")
+
+
+def _bill_dict(b):
+    return {"id": b.id, "house": b.house, "number": b.bill_number, "year": b.bill_year, "title": b.title,
+            "type": b.bill_type, "category": b.category, "ministry": b.ministry, "introduced_by": b.introduced_by,
+            "member_id": b.member_id, "introduced_on": b.introduced_on, "passed_lok_sabha_on": b.passed_lok_sabha_on,
+            "passed_rajya_sabha_on": b.passed_rajya_sabha_on, "assented_on": b.assented_on,
+            "act_number": b.act_number, "status": b.status, "text_url": b.text_url, "passed_url": b.passed_url,
+            "source_url": b.source_url}
+
+
+def _bill_stage(B, stage: str):
+    """law: assented; passed: passed a house, not yet law; pending: neither; ended: withdrawn, negatived, ..."""
+    law = or_(B.assented_on.isnot(None), func.lower(B.status) == "assented")
+    passed_a_house = or_(B.passed_lok_sabha_on.isnot(None), B.passed_rajya_sabha_on.isnot(None))
+    ended = func.lower(B.status).in_(_ENDED)
+    return {
+        "law": law,
+        "passed": and_(~law, passed_a_house),
+        "pending": and_(~law, ~passed_a_house, ~ended),
+        "ended": and_(~law, ~passed_a_house, ended),
+    }[stage]
+
+
+def _session_dict(s, today: str):
+    return {"house": s.house, "lok_sabha": s.lok_sabha, "number": s.session_no, "start": s.start_date,
+            "end": s.end_date, "sitting_days": s.sitting_days, "periods": s.periods,
+            "sitting_now": s.start_date <= today <= s.end_date, "source_url": s.source_url}
+
+
+def _mp_ids(db, names) -> dict:
+    """Raven MP id for each name exactly one MP has (questions and bills store the MP's name)."""
+    rows = db.query(models.MPActivity.mp_name, models.MPActivity.id)\
+        .filter(models.MPActivity.mp_name.in_(list(names) or [""])).all()
+    count = Counter(n for n, _ in rows)
+    return {n: i for n, i in rows if count[n] == 1}
+
+
+@app.get("/api/v1/parliament/latest")
+@cached()
+def read_parliament_latest(db: Session = Depends(get_db)):
+    """The latest session of each house (sansad.in): its dates, the questions asked, and the bills introduced,
+    passed and made law since it began."""
+    today = datetime.date.today().isoformat()
+    S, Q, R, B = models.ParliamentSession, models.ParliamentQuestion, models.RajyaSabhaQuestion, models.ParliamentBill
+
+    def latest(house):
+        return db.query(S).filter(S.house == house, S.start_date <= today).order_by(desc(S.start_date)).first()
+
+    out = {"today": today, "loaded": (lambda ts: ts.isoformat() if ts else None)(db.query(func.max(S.created_at)).scalar()),
+           "lok_sabha": None, "rajya_sabha": None, "bills": None}
+    ls, rs = latest("Lok Sabha"), latest("Rajya Sabha")
+    if ls:
+        flt = [Q.lok_sabha == ls.lok_sabha, Q.session_no == ls.session_no]
+        questions = func.count(func.distinct(Q.official_url))     # one answer per question; a row per asking member
+        recent, by_url = [], {}
+        for x in db.query(Q).filter(*flt).order_by(desc(Q.date), desc(Q.question_number), Q.id).limit(80):
+            if x.official_url in by_url:
+                by_url[x.official_url]["askers"].append(x.representative)
+            elif len(recent) < 8:
+                by_url[x.official_url] = {**_question_dict(x), "askers": [x.representative]}
+                recent.append(by_url[x.official_url])
+        rows = func.count(Q.id)
+        askers = db.query(Q.representative, rows).filter(*flt).group_by(Q.representative).order_by(desc(rows)).limit(6).all()
+        ids = _mp_ids(db, {a for a, _ in askers} | {a for d in recent for a in d["askers"]})
+        out["lok_sabha"] = {
+            "session": _session_dict(ls, today),
+            "questions": db.query(questions).filter(*flt).scalar(),
+            "members_asking": db.query(func.count(func.distinct(Q.representative))).filter(*flt).scalar(),
+            "by_ministry": [{"ministry": m, "count": c} for m, c in db.query(Q.ministry, questions).filter(*flt)
+                            .group_by(Q.ministry).order_by(desc(questions)).limit(8)],
+            "top_askers": [{"name": a, "mp_id": ids.get(a), "count": c} for a, c in askers],
+            "recent": [{**d, "askers": [{"name": a, "mp_id": ids.get(a)} for a in d["askers"]]} for d in recent],
+        }
+    if rs:
+        flt = [R.session_no == rs.session_no]
+        n = func.count(R.id)
+        sitting = {i for (i,) in db.query(models.RajyaSabhaMember.id)}
+        askers = db.query(R.member_id, func.max(R.member_name), n).filter(*flt, R.member_id.isnot(None))\
+            .group_by(R.member_id).order_by(desc(n)).limit(6).all()
+        out["rajya_sabha"] = {
+            "session": _session_dict(rs, today),
+            "questions": db.query(n).filter(*flt).scalar(),
+            "members_asking": db.query(func.count(func.distinct(R.member_id))).filter(*flt).scalar(),
+            "by_ministry": [{"ministry": m, "count": c} for m, c in db.query(R.ministry, n).filter(*flt)
+                            .group_by(R.ministry).order_by(desc(n)).limit(8)],
+            "top_askers": [{"name": name, "member_id": mid if mid in sitting else None, "count": c} for mid, name, c in askers],
+            "recent": [{**_rs_question_dict(x), "askers": [{"name": x.member_name,
+                                                            "member_id": x.member_id if x.member_id in sitting else None}]}
+                       for x in db.query(R).filter(*flt).order_by(desc(R.date), desc(R.question_number), R.id).limit(8)],
+        }
+    if ls or rs:
+        start = min(s.start_date for s in (ls, rs) if s)
+        end = max(s.end_date for s in (ls, rs) if s)
+        within = lambda col: and_(col >= start, col <= end)  # noqa: E731
+        introduced = db.query(B).filter(within(B.introduced_on)).order_by(desc(B.introduced_on), B.id).all()
+        passed = db.query(B).filter(or_(within(B.passed_lok_sabha_on), within(B.passed_rajya_sabha_on)))\
+            .order_by(desc(func.coalesce(B.passed_rajya_sabha_on, B.passed_lok_sabha_on)), B.id).all()
+        out["bills"] = {
+            "from": start, "to": end,
+            "introduced_government": [_bill_dict(b) for b in introduced if b.bill_type == "Government"],
+            "introduced_private": sum(1 for b in introduced if b.bill_type != "Government"),
+            "passed": [_bill_dict(b) for b in passed],
+            "became_law": [_bill_dict(b) for b in db.query(B).filter(B.assented_on >= start)
+                           .order_by(desc(B.assented_on), B.id)],
+        }
+    return out
+
+
+@app.get("/api/v1/parliament/bills")
+def read_parliament_bills(
+    house: Optional[str] = Query(None, description="House the bill was introduced in: Lok Sabha | Rajya Sabha"),
+    bill_type: Optional[str] = Query(None, description="Government | Private Member"),
+    stage: Optional[str] = Query(None, pattern="^(law|passed|pending|ended)$",
+                                 description="law: assented; passed: passed a house; pending; ended: withdrawn etc."),
+    search: Optional[str] = Query(None, description="Words in the title"),
+    ministry: Optional[str] = Query(None),
+    introduced_by: Optional[str] = Query(None, description="Member (partial match)"),
+    limit: int = Query(25, ge=1, le=MAX_PAGE),
+    offset: int = Query(0, ge=0),
+    export_csv: bool = Query(False),
+    db: Session = Depends(get_db),
+):
+    """Bills introduced in either house since the 18th Lok Sabha first sat (sansad.in), newest first."""
+    B = models.ParliamentBill
+    q = db.query(B)
+    if house:
+        q = q.filter(B.house == house)
+    if bill_type:
+        q = q.filter(B.bill_type == bill_type)
+    if search:
+        for word in search.split()[:6]:
+            q = q.filter(B.title.ilike(f"%{word}%"))
+    if ministry:
+        q = q.filter(B.ministry == ministry)
+    if introduced_by:
+        q = q.filter(B.introduced_by.ilike(f"%{introduced_by}%"))
+    counts = {"all": q.order_by(None).count(),
+              **{k: q.filter(_bill_stage(B, k)).order_by(None).count() for k in ("law", "passed", "pending", "ended")}}
+    if stage:
+        q = q.filter(_bill_stage(B, stage))
+    ordered = q.order_by(desc(B.introduced_on), B.id)
+    if export_csv:
+        return csv_response((_bill_dict(b) for b in ordered.limit(MAX_EXPORT_ROWS)), BILL_CSV_COLUMNS, "raven_bills.csv")
+    rows = [_bill_dict(b) for b in ordered.offset(offset).limit(limit)]
+    ids = _mp_ids(db, {r["introduced_by"] for r in rows if r["house"] == "Lok Sabha" and r["introduced_by"]})
+    for r in rows:
+        r["mp_id"] = ids.get(r["introduced_by"]) if r["house"] == "Lok Sabha" else None
+    return {**paged(rows, q.order_by(None).count(), limit, offset), "counts": counts}
+
+
 # --- Data quality: coverage and freshness of every dataset ---
 def _day(value) -> str | None:
     """'2024-01-24', a date or a datetime -> '24 Jan 2024'."""
@@ -1831,6 +2109,10 @@ def _day(value) -> str | None:
         except ValueError:
             return value
     return f"{value.day} {value.strftime('%b %Y')}"
+
+
+# Last question in the Vonter dataset's 18th Lok Sabha file when Raven stopped importing it (checked 18 Oct 2026)
+VONTER_LAST_QUESTION = "2024-12-20"
 
 
 @app.get("/api/v1/coverage")
@@ -1850,6 +2132,15 @@ def read_coverage(db: Session = Depends(get_db)):
     assemblies = [e for (e,) in db.query(C.election).filter(C.house == "Vidhan Sabha").distinct()]
     assembly_years = sorted({int(e[-4:]) for e in assemblies if e[-4:].isdigit()})
     q_from, q_to = db.query(func.min(Q.date), func.max(Q.date)).one()
+    from_sansad = Q.source_url.like("https://sansad.in/%")
+    # The Vonter dataset has no date of its own; its question records are the best measure of its last update
+    v_to = db.query(func.max(Q.date)).filter(~from_sansad).scalar()
+    vonter_to = v_to if db.query(Q.id).filter(Q.lok_sabha == 18, ~from_sansad).first() else VONTER_LAST_QUESTION
+    sansad_loaded = db.query(Q.id).filter(from_sansad).first() is not None
+    R, B, S = models.RajyaSabhaQuestion, models.ParliamentBill, models.ParliamentSession
+    rq_from, rq_to = db.query(func.min(R.date), func.max(R.date)).one()
+    b_first, b_last = db.query(func.min(B.introduced_on), func.max(B.introduced_on)).one()
+    s_last = db.query(func.max(S.end_date)).filter(S.start_date <= datetime.date.today().isoformat()).scalar()
     l_from, l_to = db.query(func.min(L.published_at), func.max(L.published_at)).one()
     rs_loaded = loaded(models.RajyaSabhaMember)
     retention = os.getenv("LIVE_RETENTION_DAYS", "60")
@@ -1878,13 +2169,22 @@ def read_coverage(db: Session = Depends(get_db)):
             loaded(models.AssetComparison)),
         row("mp_activity", "sansad.in, via the Vonter/india-representatives-activity dataset",
             "https://github.com/Vonter/india-representatives-activity",
-            f"18th Lok Sabha from June 2024, as of the dataset's latest update (its question records end {_day(q_to)})",
-            loaded(models.MPActivity), None, q_to,
+            f"18th Lok Sabha from June 2024, as of the dataset's latest update (its records end {_day(vonter_to)})",
+            loaded(models.MPActivity), None, vonter_to,
             "Sittings after the dataset's latest update are not included yet."),
-        row("questions", "sansad.in, via the Vonter/india-representatives-activity dataset",
-            "https://github.com/Vonter/india-representatives-activity",
+        row("questions", "sansad.in (the current Lok Sabha, read directly) and the Vonter dataset (2009–2024)" if sansad_loaded
+            else "sansad.in, via the Vonter/india-representatives-activity dataset",
+            "https://sansad.in/ls/questions/questions-and-answers" if sansad_loaded
+            else "https://github.com/Vonter/india-representatives-activity",
             f"Lok Sabha questions asked {_day(q_from)} – {_day(q_to)}" if q_from else "Not loaded", loaded(Q), q_from, q_to,
-            "Questions asked after the dataset's latest update are not included yet."),
+            None if sansad_loaded else "Questions asked after the dataset's latest update are not included yet."),
+        row("rajya_sabha_questions", "Rajya Sabha questions on sansad.in (served by rsdoc.nic.in)",
+            "https://sansad.in/rs/questions/questions-and-answers",
+            f"Rajya Sabha questions answered {_day(rq_from)} – {_day(rq_to)}" if rq_from else "Not loaded", loaded(R), rq_from, rq_to),
+        row("parliament_bills", "Bills on sansad.in", "https://sansad.in/ls/legislation/bills",
+            f"Bills introduced in either house {_day(b_first)} – {_day(b_last)}" if b_first else "Not loaded", loaded(B), b_first, b_last),
+        row("parliament_sessions", "Session calendars on sansad.in", "https://sansad.in/ls",
+            f"Sessions of both houses to {_day(s_last)}" if s_last else "Not loaded", loaded(S), None, s_last),
         row("rajya_sabha", "Rajya Sabha member list on sansad.in", "https://sansad.in/rs/members",
             f"Sitting members as listed on {_day(rs_loaded)}" if rs_loaded else "Not loaded", rs_loaded),
         row("live", "Publishers' own RSS feeds and the GDELT news API", "https://github.com/kart747/Raven/blob/main/backend/app/live/sources.py",
@@ -2001,6 +2301,40 @@ def read_data_quality(db: Session = Depends(get_db)):
                     func.min(models.ParliamentQuestion.date), func.max(models.ParliamentQuestion.date)).one() if d) or "—"},
                 {"label": "Bond purchasers named in titles", "value": db.query(
                     func.count(func.distinct(models.QuestionMention.donor_name))).scalar()},
+                {"label": "18th Lok Sabha read directly from sansad.in", "value": "Yes" if db.query(models.ParliamentQuestion.id)
+                    .filter(models.ParliamentQuestion.source_url.like("https://sansad.in/api_ls/%")).first() else "No (Vonter copy)"},
+                {"label": "18th Lok Sabha askers not linked to an MP profile", "value": db.query(
+                    func.count(func.distinct(models.ParliamentQuestion.representative))).filter(
+                    models.ParliamentQuestion.lok_sabha == 18,
+                    models.ParliamentQuestion.representative.notin_(db.query(models.MPActivity.mp_name))).scalar()},
+            ],
+        },
+        {
+            "id": "rajya_sabha_questions", "label": "Rajya Sabha questions (since 2009)",
+            "rows": db.query(func.count(models.RajyaSabhaQuestion.id)).scalar(),
+            "last_loaded": last_loaded(models.RajyaSabhaQuestion),
+            "metrics": [
+                {"label": "Date range", "value": " – ".join(d for d in db.query(
+                    func.min(models.RajyaSabhaQuestion.date), func.max(models.RajyaSabhaQuestion.date)).one() if d) or "—"},
+                {"label": "Sessions", "value": db.query(func.count(func.distinct(models.RajyaSabhaQuestion.session_no))).scalar()},
+                {"label": "Asked by sitting members", "value": db.query(func.count(models.RajyaSabhaQuestion.id)).filter(
+                    models.RajyaSabhaQuestion.member_id.in_(db.query(models.RajyaSabhaMember.id))).scalar()},
+            ],
+        },
+        {
+            "id": "parliament_bills", "label": "Bills since the 18th Lok Sabha first sat",
+            "rows": db.query(func.count(models.ParliamentBill.id)).scalar(),
+            "last_loaded": last_loaded(models.ParliamentBill),
+            "metrics": [
+                {"label": "Government bills", "value": db.query(func.count(models.ParliamentBill.id))
+                    .filter(models.ParliamentBill.bill_type == "Government").scalar()},
+                {"label": "Became law", "value": db.query(func.count(models.ParliamentBill.id))
+                    .filter(models.ParliamentBill.assented_on.isnot(None)).scalar()},
+                {"label": "Private members' bills whose member isn't linked", "value": db.query(func.count(models.ParliamentBill.id))
+                    .filter(models.ParliamentBill.bill_type == "Private Member", or_(
+                        and_(models.ParliamentBill.house == "Lok Sabha",
+                             models.ParliamentBill.introduced_by.notin_(db.query(models.MPActivity.mp_name))),
+                        and_(models.ParliamentBill.house == "Rajya Sabha", models.ParliamentBill.member_id.is_(None)))).scalar()},
             ],
         },
         {
