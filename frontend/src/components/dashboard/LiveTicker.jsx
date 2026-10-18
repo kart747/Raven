@@ -1,42 +1,40 @@
+import { ArrowRight } from 'lucide-react';
 import { useLive } from '../../lib/queries';
 import { itemTime } from '../../lib/time';
+import { headlineClass } from '../live/Genre';
+import { EmptyNote, ErrorNote, Panel, PanelHeader, Skeleton } from '../ui/Panel';
 
-/** Scrolling strip of the latest headlines across all live sources. */
+/** The latest headlines across all live sources, with a way into the Live tab. */
 export default function LiveTicker({ onOpenLive }) {
-  const { data, isLoading, isError } = useLive({ limit: 20 });
+  const { data, isLoading, isError, refetch } = useLive({ limit: 8 });
   const items = data?.data || [];
 
   return (
-    <div className="glass-panel rounded-2xl p-4 shadow-lg border border-slate-900 overflow-hidden relative">
-      <div className="flex items-center justify-between border-b border-slate-900/60 pb-2.5 mb-2.5">
-        <button onClick={onOpenLive} className="flex items-center gap-2 group">
-          <span className="flex h-2 w-2 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
-          <h3 className="text-xs font-bold text-white uppercase tracking-wider group-hover:text-cyan-300">Live headlines</h3>
-        </button>
-        <button onClick={onOpenLive} className="text-[9px] text-slate-500 font-semibold uppercase hover:text-slate-300">
-          Government, politics, courts &amp; more · open Live →
-        </button>
-      </div>
+    <Panel>
+      <PanelHeader title="Latest headlines"
+        description="From the public feeds Raven follows: government, courts, national and state desks, and papers in nine Indian languages."
+        actions={<button onClick={onOpenLive} className="inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
+          All live news <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>} />
       {isLoading ? (
-        <div className="h-7 flex items-center justify-center text-xs text-slate-500">Loading…</div>
-      ) : isError || items.length === 0 ? (
-        <div className="h-7 flex items-center justify-center text-xs text-slate-500">No live headlines yet.</div>
-      ) : (
-        <div className="relative flex items-center h-8 overflow-hidden bg-slate-950/40 rounded-lg border border-slate-900/60 px-3">
-          <div className="animate-marquee whitespace-nowrap flex gap-12 text-xs">
-            {items.concat(items).map((i, idx) => (
-              <span key={`${i.id}-${idx}`} className="inline-flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-400 font-bold">{i.source}</span>
-                <a href={i.url} target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 font-semibold text-slate-300">{i.title}</a>
-                <span className="text-[10px] text-slate-500" title={itemTime(i).title}>{itemTime(i).text}</span>
-              </span>
-            ))}
-          </div>
+        <div className="mt-4 grid md:grid-cols-2 gap-x-8">
+          {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="py-3 border-b border-rule"><Skeleton className="h-4 w-full" /><Skeleton className="h-3 w-32 mt-2" /></div>)}
         </div>
+      ) : isError ? <ErrorNote onRetry={refetch} /> : items.length === 0 ? (
+        <EmptyNote>No headlines collected yet.</EmptyNote>
+      ) : (
+        <ul className="mt-3 grid md:grid-cols-2 gap-x-8">
+          {items.map((i) => (
+            <li key={i.id} className="py-3 border-b border-rule">
+              <a href={i.url} target="_blank" rel="noopener noreferrer"
+                className={`text-[14px] leading-snug hover:underline ${headlineClass(i) || 'text-ink'}`}>{i.title}</a>
+              <div className="mt-1 text-[12px] text-faint">
+                {i.source} · <span title={itemTime(i).title}>{itemTime(i).text}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+    </Panel>
   );
 }

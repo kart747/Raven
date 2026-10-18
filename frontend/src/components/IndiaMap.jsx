@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { useT } from '../lib/i18n';
 import { useLiveStates } from '../lib/queries';
 import EmbedButton from './ui/EmbedButton';
+import { BUTTON, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
 
 // Fix Leaflet's default marker icon paths in webpack/vite environments
 delete L.Icon.Default.prototype._getIconUrl;
@@ -60,7 +61,8 @@ function FitToData({ data }) {
   return null;
 }
 
-const SHADES = { high: '#06b6d4', mid: '#0e7490', low: '#1e4d5c', none: '#1e293b' };
+// Theme ramps from index.css; Leaflet writes these into SVG attributes, where CSS variables work
+const SHADES = { high: 'var(--map-3)', mid: 'var(--map-2)', low: 'var(--map-1)', none: 'var(--map-0)' };
 
 export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSummary, ngoTotals, onShowSeats }) {
   const [geoJsonData, setGeoJsonData] = useState(null);
@@ -109,11 +111,11 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
   const getStyle = (feature) => {
     const isSelected = selectedState === feature.properties.name;
     return {
-      fillColor: isSelected ? '#22d3ee' : getStateColor(feature.properties.name),
-      weight: isSelected ? 2.5 : 1,
+      fillColor: getStateColor(feature.properties.name),
+      weight: isSelected ? 2.5 : 0.8,
       opacity: 1,
-      color: isSelected ? '#a5f3fc' : '#334155',
-      fillOpacity: isSelected ? 0.75 : 0.7,
+      color: isSelected ? 'var(--map-hover)' : 'var(--map-line)',
+      fillOpacity: 1,
     };
   };
 
@@ -121,7 +123,8 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
     layer.on({
       mouseover: (e) => {
         setHoveredState(feature.properties.name);
-        e.target.setStyle({ fillOpacity: 0.9, weight: 2, color: '#22d3ee' });
+        e.target.setStyle({ weight: 2, color: 'var(--map-hover)' });
+        e.target.bringToFront();
       },
       mouseout: (e) => {
         setHoveredState(null);
@@ -134,48 +137,20 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
   const hoveredValue = hoveredState ? metric.value(hoveredState) : null;
 
   return (
-    <div className="relative glass-panel rounded-2xl p-5 flex flex-col justify-between min-h-[480px] shadow-lg border border-slate-900">
-      <div className="w-full flex justify-between items-start gap-3 mb-3">
-        <div>
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider">{t('map.title')}</h3>
-          <p className="text-[10px] text-slate-400">{metric.note}. {t('map.click')}</p>
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-        <EmbedButton id="map" height={640} />
-        {onShowSeats && (
-          <button onClick={onShowSeats} className="px-3 py-1 text-[10px] font-bold uppercase rounded-full border border-slate-800 text-slate-400 hover:text-white">
-            Seats
-          </button>
-        )}
-        <button
-          onClick={() => onSelectState(null)}
-          className={`flex-shrink-0 px-3 py-1 text-[10px] font-bold uppercase rounded-full border transition-all ${
-            selectedState === null
-              ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
-              : 'text-slate-400 border-slate-800 hover:text-white hover:border-slate-700'
-          }`}
-        >
-          {t('map.allIndia')}
-        </button>
-        </div>
-      </div>
+    <Panel className="relative flex flex-col min-h-[480px]">
+      <PanelHeader title={t('map.title')} description={`${metric.note}. ${t('map.click')}`}
+        actions={<>
+          {onShowSeats && <button onClick={onShowSeats} className={BUTTON}>Lok Sabha seats</button>}
+          {selectedState && <button onClick={() => onSelectState(null)} className={BUTTON}>{t('map.allIndia')}</button>}
+          <EmbedButton id="map" height={640} />
+        </>} />
 
-      <div className="flex flex-wrap gap-1 mb-3">
-        {metrics.map((m) => (
-          <button key={m.id} onClick={() => setMetricId(m.id)}
-            className={`px-2.5 py-1 rounded-md text-[11px] border transition-all ${
-              m.id === metricId ? 'border-cyan-700 text-cyan-300 bg-cyan-950/50' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
-            {m.label}
-          </button>
-        ))}
-      </div>
+      <Segmented className="mt-4 self-start" label="Map layer" value={metricId} onChange={setMetricId}
+        options={metrics.map((m) => [m.id, m.label])} />
 
-      <div className="relative w-full h-[400px] rounded-xl overflow-hidden border border-slate-900/60 bg-slate-950/40">
+      <div className="relative w-full h-[420px] mt-3">
         {loading ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-slate-400 bg-slate-950/50">
-            <div className="w-5 h-5 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
-            <span>Loading map...</span>
-          </div>
+          <Skeleton className="absolute inset-0 rounded-xl" />
         ) : geoJsonData ? (
           <MapContainer center={[22.5937, 78.9629]} zoom={4} zoomSnap={0.25} scrollWheelZoom={false} zoomControl={false}
             attributionControl={false} className="w-full h-full" style={{ background: 'transparent' }}>
@@ -188,30 +163,27 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
             />
           </MapContainer>
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-xs text-red-400">Failed to load map boundaries.</div>
+          <ErrorNote className="absolute inset-0">Could not load the map boundaries.</ErrorNote>
         )}
 
         {hoveredState && (
-          <div className="absolute bottom-3 left-3 right-3 glass-panel border-cyan-500/30 bg-slate-950/90 rounded-xl p-3 shadow-2xl pointer-events-none z-[1000]">
-            <div className="flex justify-between items-center gap-3">
-              <span className="text-xs font-bold text-white">{hoveredState}</span>
-              <span className="text-[11px] text-emerald-400 font-bold">{hoveredValue != null ? metric.format(hoveredValue) : t('map.noData')}</span>
-            </div>
-            <div className="mt-1 text-[10px] text-slate-400">{metric.label} · {metric.detail(hoveredState)}</div>
+          <div className="absolute top-2 right-2 panel rounded-lg px-3 py-2 shadow-2xl pointer-events-none z-[1000] text-[12px] max-w-[16rem]">
+            <div className="font-semibold text-ink">{hoveredState}</div>
+            <div className="num text-ink-2">{hoveredValue != null ? metric.format(hoveredValue) : t('map.noData')}</div>
+            <div className="text-faint">{metric.detail(hoveredState)}</div>
           </div>
         )}
       </div>
 
-      <div className="w-full mt-3 flex items-center justify-between text-[9px] border-t border-slate-900/60 pt-3 text-slate-500 uppercase font-semibold">
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded" style={{ background: SHADES.high }}></span><span>≥ {metric.format(t2)}</span></div>
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded" style={{ background: SHADES.mid }}></span><span>{metric.format(t1)} – {metric.format(t2)}</span></div>
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded" style={{ background: SHADES.low }}></span><span>&lt; {metric.format(t1)}</span></div>
-        <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded" style={{ background: SHADES.none }}></span><span>{t('map.noData')}</span></div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
+        {[['high', `${metric.format(t2)} or more`], ['mid', `${metric.format(t1)} – ${metric.format(t2)}`], ['low', `under ${metric.format(t1)}`], ['none', t('map.noData')]].map(([k, label]) => (
+          <span key={k} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm border border-rule" style={{ background: SHADES[k] }} />{label}</span>
+        ))}
       </div>
-      <p className="mt-2 text-[9px] text-slate-600">
+      <p className="mt-2 text-[12px] text-faint">
         {t('map.credit')}{' '}
-        <a href="https://github.com/datameet/maps/tree/master/States" target="_blank" rel="noopener noreferrer" className="hover:text-slate-400">DataMeet</a>.
+        <a href="https://github.com/datameet/maps/tree/master/States" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">DataMeet</a>.
       </p>
-    </div>
+    </Panel>
   );
 }

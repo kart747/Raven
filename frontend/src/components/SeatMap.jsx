@@ -6,15 +6,12 @@ import { formatCrore } from '../lib/format';
 import { useLokSabhaSeats } from '../lib/queries';
 import { LangContext } from '../lib/i18n';
 import EmbedButton from './ui/EmbedButton';
+import { OTHER_PARTY, PARTY_COLOURS, partyColour } from '../lib/parties';
+import { BUTTON, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
 
-// Party colours for the largest parties; everything else is grey
-const PARTY_COLOURS = {
-  BJP: '#f97316', INC: '#3b82f6', SP: '#e11d48', AITC: '#10b981', DMK: '#a855f7', TDP: '#eab308',
-  JDU: '#84cc16', 'Shiv Sena (Uddhav Balasaheb Thackeray)': '#f59e0b', 'NCP-Sharadchandra Pawar': '#06b6d4',
-  SHS: '#fb923c', RJD: '#14b8a6', 'CPI(M)': '#dc2626', YSRCP: '#0ea5e9', IND: '#94a3b8',
-};
-const OTHER = '#475569';
-const NONE = '#1e293b';
+const NONE = 'var(--map-0)';
+const RAMP = ['var(--map-1)', 'var(--map-2)', 'var(--map-3)'];
+const CASES = { none: 'var(--map-1)', some: '#e0a03a', many: '#c4382b' };
 
 function FitToData({ data }) {
   const map = useMap();
@@ -66,17 +63,17 @@ export default function SeatMap({ onOpenMp, onShowStates }) {
 
   const shade = (s) => {
     if (!s?.winner) return NONE;
-    const ramp = (v, [t1, t2]) => (v >= t2 ? '#06b6d4' : v >= t1 ? '#0e7490' : '#1e4d5c');
-    if (layer === 'party') return PARTY_COLOURS[s.winner.party_id] || OTHER;
-    if (layer === 'cases') return s.winner.criminal_cases >= 5 ? '#dc2626' : s.winner.criminal_cases > 0 ? '#f59e0b' : '#1e4d5c';
+    const ramp = (v, [t1, t2]) => (v >= t2 ? RAMP[2] : v >= t1 ? RAMP[1] : RAMP[0]);
+    if (layer === 'party') return partyColour(s.winner.party_id);
+    if (layer === 'cases') return s.winner.criminal_cases >= 5 ? CASES.many : s.winner.criminal_cases > 0 ? CASES.some : CASES.none;
     if (layer === 'assets') return ramp(s.winner.assets, bands.assets);
     return ramp(s.candidates, bands.field);
   };
 
-  const style = (f) => ({ fillColor: shade(seatOf(f)), fillOpacity: 0.85, color: '#0f172a', weight: 0.5 });
+  const style = (f) => ({ fillColor: shade(seatOf(f)), fillOpacity: 1, color: 'var(--map-line)', weight: 0.4 });
   const onEach = (f, l) => {
     l.on({
-      mouseover: (e) => { setHover(f); e.target.setStyle({ weight: 2, color: '#e2e8f0' }); },
+      mouseover: (e) => { setHover(f); e.target.setStyle({ weight: 2, color: 'var(--map-hover)' }); e.target.bringToFront(); },
       mouseout: (e) => { setHover(null); e.target.setStyle(style(f)); },
       click: () => {
         const s = seatOf(f);
@@ -88,81 +85,67 @@ export default function SeatMap({ onOpenMp, onShowStates }) {
 
   const h = hover ? seatOf(hover) : null;
   const legend = layer === 'party'
-    ? [...partyCounts.filter(([id]) => PARTY_COLOURS[id]).slice(0, 9).map(([id, n]) => [PARTY_COLOURS[id], `${id} ${n}`]), [OTHER, 'Others']]
-    : layer === 'cases' ? [['#dc2626', '5+ cases'], ['#f59e0b', '1–4 cases'], ['#1e4d5c', 'None declared']]
-      : layer === 'assets' ? [['#06b6d4', `≥ ${formatCrore(bands.assets[1], 0)}`], ['#0e7490', 'Middle third'], ['#1e4d5c', `< ${formatCrore(bands.assets[0], 0)}`]]
-        : [['#06b6d4', `≥ ${bands.field[1]} candidates`], ['#0e7490', 'Middle third'], ['#1e4d5c', `< ${bands.field[0]} candidates`]];
+    ? [...partyCounts.filter(([id]) => PARTY_COLOURS[id]).slice(0, 10).map(([id, n]) => [PARTY_COLOURS[id], `${id} ${n}`]), [OTHER_PARTY, 'Others']]
+    : layer === 'cases' ? [[CASES.many, '5 or more cases'], [CASES.some, '1–4 cases'], [CASES.none, 'None declared']]
+      : layer === 'assets' ? [[RAMP[2], `${formatCrore(bands.assets[1], 0)} or more`], [RAMP[1], 'Middle third'], [RAMP[0], `Under ${formatCrore(bands.assets[0], 0)}`]]
+        : [[RAMP[2], `${bands.field[1]} or more candidates`], [RAMP[1], 'Middle third'], [RAMP[0], `Under ${bands.field[0]} candidates`]];
 
   return (
-    <div className="relative glass-panel rounded-2xl p-5 flex flex-col min-h-[480px] shadow-lg border border-slate-900">
-      <div className="w-full flex justify-between items-start gap-3 mb-3">
-        <div>
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider">Lok Sabha 2024 · 543 seats</h3>
-          <p className="text-[10px] text-slate-400">Each seat's 2024 general-election winner, from affidavits on MyNeta. Click a seat for its MP.</p>
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+    <Panel className="relative flex flex-col min-h-[480px]">
+      <PanelHeader title="Lok Sabha 2024: 543 seats"
+        description="Each seat's 2024 winner, from affidavits on MyNeta. Select a seat for its MP."
+        actions={<>
+          {onShowStates && <button onClick={onShowStates} className={BUTTON}>States map</button>}
           <EmbedButton id="seats" height={720} />
-          {onShowStates && (
-            <button onClick={onShowStates} className="px-3 py-1 text-[10px] font-bold uppercase rounded-full border border-slate-800 text-slate-400 hover:text-white">
-              States
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1 mb-3">
-        {LAYERS.map((l) => (
-          <button key={l.id} onClick={() => setLayer(l.id)}
-            className={`px-2.5 py-1 rounded-md text-[11px] border ${l.id === layer ? 'border-cyan-700 text-cyan-300 bg-cyan-950/50' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
-            {l.label}
-          </button>
-        ))}
-      </div>
+        </>} />
+      <Segmented className="mt-4 self-start" label="Map layer" value={layer} onChange={setLayer} options={LAYERS.map((l) => [l.id, l.label])} />
 
-      <div className="relative w-full h-[520px] rounded-xl overflow-hidden border border-slate-900/60 bg-slate-950/40">
+      <div className="relative w-full h-[540px] mt-3">
         {seatsGeo && statesGeo ? (
           <MapContainer center={[22.6, 79]} zoom={4} zoomSnap={0.25} scrollWheelZoom={true} attributionControl={false}
             className="w-full h-full" style={{ background: 'transparent' }}>
             <FitToData data={statesGeo} />
             <GeoJSON key={`${layer}-${Object.keys(seats).length}`} data={seatsGeo} style={style} onEachFeature={onEach} />
             {/* Official state boundaries on top, for outline only */}
-            <GeoJSON data={statesGeo} interactive={false} style={{ fill: false, color: '#cbd5e1', weight: 1, opacity: 0.6 }} />
+            <GeoJSON data={statesGeo} interactive={false} style={{ fill: false, color: 'var(--map-hover)', weight: 0.8, opacity: 0.55 }} />
           </MapContainer>
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-500">Loading seats…</div>
+          <Skeleton className="absolute inset-0 rounded-xl" />
         )}
         {hover && (
-          <div className="absolute bottom-3 left-3 right-3 glass-panel border-cyan-500/30 bg-slate-950/90 rounded-xl p-3 pointer-events-none z-[1000] text-xs">
+          <div className="absolute top-2 right-2 panel rounded-lg px-3 py-2 shadow-2xl pointer-events-none z-[1000] text-[12px] max-w-[20rem]">
             <div className="flex justify-between gap-3">
-              <strong className="text-white">
+              <strong className="text-ink">
                 {lang === 'hi' && hover.properties.name_hi ? hover.properties.name_hi : hover.properties.name}
-                <span className="text-slate-400 font-normal">, {hover.properties.state}</span>
+                <span className="text-muted font-normal">, {hover.properties.state}</span>
               </strong>
-              <span className="text-slate-400">{h ? `${h.candidates} candidates` : ''}</span>
             </div>
             {h?.winner ? (
-              <div className="mt-1 text-slate-300">
-                {h.winner.name} · {h.winner.party} · {formatCrore(h.winner.assets, 1)} declared ·{' '}
-                <span className={h.winner.criminal_cases ? 'text-red-400' : ''}>{h.winner.criminal_cases} pending cases declared</span>
+              <div className="mt-1 text-ink-2">
+                <div className="font-semibold">{h.winner.name}</div>
+                <div>{h.winner.party}</div>
+                <div className="num">{formatCrore(h.winner.assets, 1)} declared · <span className={h.winner.criminal_cases ? 'text-neg' : ''}>{h.winner.criminal_cases} pending cases declared</span></div>
+                <div className="text-faint">{h.candidates} candidates contested</div>
               </div>
             ) : (
-              <div className="mt-1 text-slate-500">No match for this outline in the 2024 data{hover.properties.redrawn ? ` (seat redrawn, ${hover.properties.redrawn})` : ''}.</div>
+              <div className="mt-1 text-muted">No match for this outline in the 2024 data{hover.properties.redrawn ? ` (seat redrawn, ${hover.properties.redrawn})` : ''}.</div>
             )}
             {hover.properties.redrawn && h?.winner && (
-              <div className="mt-0.5 text-[10px] text-amber-400/80">Outline predates the {hover.properties.redrawn}; approximate.</div>
+              <div className="mt-0.5 text-warn">Outline predates the {hover.properties.redrawn}; approximate.</div>
             )}
           </div>
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-400">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
         {legend.map(([c, label]) => (
-          <span key={label} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded" style={{ background: c }} />{label}</span>
+          <span key={label} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm border border-rule" style={{ background: c }} />{label}</span>
         ))}
       </div>
-      <p className="mt-2 text-[9px] text-slate-600">
+      <p className="mt-2 text-[12px] text-faint">
         Seat boundaries: DataMeet (CC0), 2008 delimitation; Assam (2023) and J&amp;K (2022) seats were later redrawn.
         State outlines as per the Survey of India map.
       </p>
-    </div>
+    </Panel>
   );
 }

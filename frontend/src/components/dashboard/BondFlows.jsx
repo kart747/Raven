@@ -1,21 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ResponsiveContainer, Sankey, Tooltip } from 'recharts';
 import { formatCrore } from '../../lib/format';
+import { partyColour } from '../../lib/parties';
 import { useBondFlows } from '../../lib/queries';
-import Spinner from '../ui/Spinner';
 import EmbedButton from '../ui/EmbedButton';
+import { EmptyNote, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from '../ui/Panel';
 
 const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-function FlowNode({ x, y, width, height, payload, onOpen }) {
+function useNarrow(px = 640) {
+  const [narrow, setNarrow] = useState(() => window.innerWidth < px);
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < px);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [px]);
+  return narrow;
+}
+
+function FlowNode({ x, y, width, height, payload, onOpen, nameLength }) {
   const purchaser = payload.kind === 'purchaser';
   return (
     <g style={{ cursor: 'pointer' }} onClick={() => onOpen(payload)}>
-      <rect x={x} y={y} width={width} height={Math.max(height, 1)} rx="2"
-        fill={purchaser ? '#22d3ee' : '#f59e0b'} fillOpacity="0.85" />
-      <text x={purchaser ? x - 6 : x + width + 6} y={y + height / 2} dy="3"
-        textAnchor={purchaser ? 'end' : 'start'} fontSize="10" fill="#cbd5e1">
-        {truncate(payload.name, purchaser ? 34 : 12)}
+      <rect x={x} y={y} width={width} height={Math.max(height, 1)}
+        fill={purchaser ? 'rgb(var(--c-ink-2))' : partyColour(payload.ref)} />
+      <text x={purchaser ? x - 6 : x + width + 6} y={y + height / 2} dy="4"
+        textAnchor={purchaser ? 'end' : 'start'} fontSize="12" fill="rgb(var(--c-ink-2))">
+        {truncate(payload.name, purchaser ? nameLength : 10)}
       </text>
     </g>
   );
@@ -24,54 +35,50 @@ function FlowNode({ x, y, width, height, payload, onOpen }) {
 /** Where the money from the largest identified bond purchasers went. */
 export default function BondFlows({ onOpenDonor, onOpenParty }) {
   const [top, setTop] = useState(15);
-  const { data, isLoading, isError } = useBondFlows(top);
+  const narrow = useNarrow();
+  const { data, isLoading, isError, refetch } = useBondFlows(top);
   const open = (node) => (node.kind === 'purchaser' ? onOpenDonor(node.ref) : onOpenParty(node.ref));
+  const height = 120 + top * 26;
 
   return (
-    <div className="glass-panel rounded-2xl p-5 shadow-lg border border-slate-900">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-white">Follow the money: largest purchasers → parties</h3>
-          <p className="text-[10px] text-slate-400">
-            Electoral bonds matched by bond number.
-            {data && ` These ${top} purchasers account for ${formatCrore(data.covered_amount, 0)} (${data.share_of_all_bonds}% of all bonds).`}
-            {' '}Click a name to open its profile.
-          </p>
-        </div>
-        <div className="flex gap-1 items-center">
+    <Panel>
+      <PanelHeader
+        title="Follow the money: largest purchasers to parties"
+        description={<>
+          Electoral bonds matched on the bond number.
+          {data && ` These ${top} purchasers account for ${formatCrore(data.covered_amount, 0)}, ${data.share_of_all_bonds}% of all bonds.`}
+          {' '}Select a name to open its profile.
+        </>}
+        actions={<>
+          <Segmented label="Number of purchasers" value={top} onChange={setTop} options={[10, 15, 25].map((n) => [n, `Top ${n}`])} />
           <EmbedButton id="flows" height={620} />
-          {[10, 15, 25].map((n) => (
-            <button key={n} onClick={() => setTop(n)}
-              className={`px-2.5 py-1 rounded-md text-[11px] border ${top === n ? 'border-cyan-700 text-cyan-300 bg-cyan-950/50' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
-              Top {n}
-            </button>
-          ))}
-        </div>
+        </>}
+      />
+      <div className="w-full mt-5" style={{ height }}>
+        {isLoading ? <Skeleton className="h-full w-full rounded-xl" />
+          : isError ? <ErrorNote onRetry={refetch} />
+            : !data?.links.length ? <EmptyNote>No bond data loaded.</EmptyNote>
+              : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <Sankey data={data} nodePadding={8} nodeWidth={8} iterations={64}
+                    margin={{ left: narrow ? 120 : 260, right: narrow ? 70 : 90, top: 4, bottom: 4 }}
+                    node={<FlowNode onOpen={open} nameLength={narrow ? 14 : 30} />}
+                    link={{ stroke: 'rgb(var(--c-accent))', strokeOpacity: 0.16 }}>
+                    <Tooltip content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0].payload;
+                      const label = d.source && d.target ? `${d.source.name} → ${d.target.name}` : d.name;
+                      return (
+                        <div className="panel rounded-lg px-3 py-2 text-[12px] shadow-2xl">
+                          <div className="font-semibold text-ink">{label}</div>
+                          <div className="num text-ink-2">{formatCrore(d.value)}</div>
+                        </div>
+                      );
+                    }} />
+                  </Sankey>
+                </ResponsiveContainer>
+              )}
       </div>
-      <div className="w-full mt-4" style={{ height: 160 + top * 26 }}>
-        {isLoading ? <div className="h-full flex items-center justify-center"><Spinner label="Tracing flows..." /></div>
-          : isError || !data?.links.length ? <div className="h-full flex items-center justify-center text-xs text-slate-500">No bond data loaded.</div>
-            : (
-              <ResponsiveContainer width="100%" height="100%">
-                <Sankey data={data} nodePadding={8} nodeWidth={10} iterations={64}
-                  margin={{ left: 230, right: 110, top: 8, bottom: 8 }}
-                  node={<FlowNode onOpen={open} />}
-                  link={{ stroke: 'rgba(34, 211, 238, 0.35)' }}>
-                  <Tooltip content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const d = payload[0].payload;
-                    const label = d.source && d.target ? `${d.source.name} → ${d.target.name}` : d.name;
-                    return (
-                      <div className="glass-panel border-slate-800 rounded-xl p-2.5 text-xs">
-                        <div className="font-bold text-white">{label}</div>
-                        <div className="text-emerald-400 font-bold">{formatCrore(d.value)}</div>
-                      </div>
-                    );
-                  }} />
-                </Sankey>
-              </ResponsiveContainer>
-            )}
-      </div>
-    </div>
+    </Panel>
   );
 }

@@ -1,21 +1,16 @@
-import { ArrowUpRight } from 'lucide-react';
-import { useInsights } from '../../lib/queries';
 import { useContext } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useInsights } from '../../lib/queries';
 import { LangContext, useT } from '../../lib/i18n';
 import EmbedButton from '../ui/EmbedButton';
+import { ErrorNote, Skeleton } from '../ui/Panel';
 
-const KIND_COLOURS = {
-  bonds: 'border-l-cyan-500',
-  candidates: 'border-l-rose-500',
-  ngos: 'border-l-emerald-500',
-  parliament: 'border-l-amber-500',
-};
+const KIND_LABEL = { bonds: 'Electoral bonds', candidates: 'Affidavits', ngos: 'NGO funding', parliament: 'Parliament' };
 
 /** Factual statements computed live from the data; each opens the record or view behind it. */
 export default function KeyFacts({ onNavigate }) {
   const t = useT();
-  const { data: facts = [], isLoading } = useInsights(useContext(LangContext));
-  if (isLoading || facts.length === 0) return null;
+  const { data: facts = [], isLoading, isError, refetch } = useInsights(useContext(LangContext));
 
   const open = (link) => {
     if (link.url) window.open(link.url, '_blank', 'noopener');
@@ -23,22 +18,30 @@ export default function KeyFacts({ onNavigate }) {
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('facts.title')}</h2>
-        <span className="flex items-center gap-2 text-[10px] text-slate-500">{t('facts.note')} <EmbedButton id="facts" height={420} /></span>
+    <section aria-labelledby="facts-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="facts-title" className="font-serif text-xl sm:text-[22px] font-semibold text-ink">{t('facts.title')}</h2>
+        <span className="flex items-center gap-3 text-[12px] text-faint">{t('facts.note')} <EmbedButton id="facts" height={420} /></span>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        {facts.map((f) => (
-          <button key={f.id} onClick={() => open(f.link)}
-            className={`group text-left glass-panel rounded-xl p-4 border border-slate-900 border-l-4 ${KIND_COLOURS[f.kind] || ''} hover:border-slate-700 transition-all`}>
-            <p className="text-[13px] leading-snug text-slate-200">{f.text}</p>
-            <span className="mt-2 inline-flex items-center gap-1 text-[10px] text-slate-500 group-hover:text-cyan-400">
-              {t('facts.view')} <ArrowUpRight className="w-3 h-3" />
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
+      {isError ? <ErrorNote onRetry={refetch} /> : (
+        <ul className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-8 border-t border-rule">
+          {isLoading
+            ? [0, 1, 2, 3, 4, 5].map((i) => (
+              <li key={i} className="py-4 border-b border-rule"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-full mt-2.5" /><Skeleton className="h-4 w-2/3 mt-2" /></li>
+            ))
+            : facts.map((f) => (
+              <li key={f.id} className="border-b border-rule">
+                <button onClick={() => open(f.link)} className="group w-full text-left py-4 flex flex-col gap-1.5">
+                  <span className="text-[12px] text-faint">{KIND_LABEL[f.kind] || ''}</span>
+                  <span className="text-[15px] leading-snug text-ink">{f.text}</span>
+                  <span className="inline-flex items-center gap-1 text-[12px] text-accent group-hover:underline">
+                    {t('facts.view')} <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  </span>
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
+    </section>
   );
 }
