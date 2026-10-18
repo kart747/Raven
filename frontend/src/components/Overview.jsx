@@ -1,38 +1,41 @@
 import { Suspense, lazy } from 'react';
 import { useT } from '../lib/i18n';
-import { useCandidateStateSummary, useDashboardStats, useNgoStateTotals } from '../lib/queries';
-import DashboardStats from './DashboardStats';
+import { useCandidateStateSummary, useNgoStateTotals } from '../lib/queries';
 import IndiaMap from './IndiaMap';
-import BondFlows from './dashboard/BondFlows';
+import FindRepresentative from './dashboard/FindRepresentative';
 import KeyFacts from './dashboard/KeyFacts';
-import LiveTicker from './dashboard/LiveTicker';
+import LokSabhaHouse from './dashboard/LokSabhaHouse';
+import SectionTeasers from './dashboard/SectionTeasers';
 import StateDossier from './dashboard/StateDossier';
+import TodayDesk from './dashboard/TodayDesk';
 
 const SeatMap = lazy(() => import('./SeatMap'));
 
-/** The front page: headline figures, key facts, where the money went, latest news and the maps. */
+const today = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+/** The front page: today's news and who it names, finding your representative, the Lok Sabha, the datasets, the maps. */
 export default function Overview({ hash, setHash, selectedState, open }) {
   const t = useT();
-  const { data: stats, isLoading, isError, refetch } = useDashboardStats();
   const { data: lsSummary = {} } = useCandidateStateSummary();
   const { data: vsSummary = {} } = useCandidateStateSummary('Vidhan Sabha');
   const { data: ngoTotals = {} } = useNgoStateTotals();
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="font-serif text-[28px] sm:text-[36px] leading-tight font-semibold text-ink max-w-4xl">
-          {t('overview.title')}
-        </h1>
-        <p className="mt-2 text-[14px] text-muted max-w-3xl">
-          <strong className="font-semibold text-ink-2">{t('notice.title')}</strong> {t('notice.body')}{' '}
+    <div className="flex flex-col gap-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-2 border-ink pb-2 -mb-4">
+        <span className="font-serif text-[15px] font-semibold text-ink">{today()}</span>
+        <span className="text-[12px] text-muted">
+          {t('notice.title')}{' '}
           <button onClick={() => setHash({ tab: 'sources' })} className="link">{t('overview.sources')}</button>
-        </p>
+        </span>
       </div>
-      <DashboardStats stats={stats} loading={isLoading} error={isError} onRetry={refetch} onOpenDonor={open.donor} onOpenParty={open.party}
-        facts={<KeyFacts onNavigate={(link) => setHash(link)} />} />
-      <BondFlows onOpenDonor={open.donor} onOpenParty={open.party} />
-      <LiveTicker onOpenLive={() => setHash({ tab: 'live' })} />
+
+      <TodayDesk onOpenLive={() => setHash({ tab: 'live' })} onOpenEntity={open.entity} />
+      <FindRepresentative onOpenMp={open.mp} onOpenCandidate={open.candidate} onOpenRs={open.rs} />
+      <LokSabhaHouse onOpenMp={open.mp} />
+      <SectionTeasers setHash={setHash} />
+      <KeyFacts onNavigate={(link) => setHash(link)} />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7">
           {hash.map === 'seats' ? (
