@@ -39,8 +39,10 @@ back to the original source on every record.
 | **Candidate affidavits** | Every Lok Sabha 2024 candidate (with winners marked) and every sitting MLA from each state's latest assembly election, from MyNeta: declared assets, liabilities, pending cases, education. Per-state totals drive the map. |
 | **Declared-asset change** | Members who stood again, affidavit vs affidavit (MyNeta): 289 MPs (2019 → 2024) and 2,300+ MLAs across 25 assemblies; sortable by ₹ or % change, filter by result; shown on MP profiles. |
 | **NGO foreign funding** | About 25,000 NGOs and 87,000 annual FCRA returns (FY2016-17 to FY2020-21), with sector breakdowns, flows and year-over-year increases. |
+| **Latest in Parliament** | The latest session of both houses read directly from sansad.in: its dates, how many questions each house asked and about which ministries, who asked the most, the newest answers, and the bills introduced, passed and made law. |
+| **Bills** | Every bill introduced in either house since the 18th Lok Sabha first sat (June 2024): government and private members' bills, how far each has got (passed by each house, assented, Act number) and its text on sansad.in. Filter by stage, type and house; CSV export. |
 | **Parliament activity** | Attendance, debates, questions and private member bills for the 18th Lok Sabha, plus per-state views. |
-| **Lok Sabha questions** | Every question asked since 2009 (15th–18th Lok Sabha), searchable by words, ministry and member, each linked to the official answer PDF. Purchaser profiles list questions whose titles name the company. |
+| **Questions in both houses** | Every Lok Sabha question since 2009 (15th–18th Lok Sabha; the current one read from sansad.in up to its latest session) and every Rajya Sabha question since 2009, searchable by words, ministry and member, each linked to the official answer PDF. MP and Rajya Sabha profiles list each member's questions. Purchaser profiles list Lok Sabha questions whose titles name the company. |
 | **Seat map** | All 543 Lok Sabha seats coloured by winning party, winner's declared cases, assets, or number of candidates; click a seat for its MP. Official state outlines on top. |
 | **State map** | Five layers (candidate assets, candidates declaring cases, MLAs declaring cases, NGO foreign funding, headlines in the last 24 hours). Click a state to see its Lok Sabha candidates, MLAs, NGOs and MPs side by side. |
 | **AI brief** | A short weekly summary. The model is given only the database figures and told to use nothing else, and the exact input is shown next to the text so you can check it. |
@@ -61,7 +63,8 @@ back to the original source on every record.
 | Electoral bonds | SBI disclosure to the Election Commission, 21 Mar 2024 ([cvrajeesh/electoral-bond-data](https://github.com/cvrajeesh/electoral-bond-data)) | Local clone |
 | FCRA foreign contributions | MHA annual returns ([mkonchady/fcra](https://github.com/mkonchady/fcra)) | Local clone |
 | Candidate affidavits (Lok Sabha 2024 and all 31 state/UT assemblies) | [MyNeta](https://myneta.info/) (ADR) | Scraped, rate-limited, cached |
-| MP activity, bills & questions (ODbL-1.0) | [Vonter/india-representatives-activity](https://github.com/Vonter/india-representatives-activity), from sansad.in; its latest update ends 20 Dec 2024, so later sittings and questions are not included yet | Downloaded on import |
+| MP activity, private member bills, and Lok Sabha questions 2009–2024 (ODbL-1.0) | [Vonter/india-representatives-activity](https://github.com/Vonter/india-representatives-activity), from sansad.in; its latest update ends 20 Dec 2024, so later attendance and debates are not counted yet | Downloaded on import |
+| Current Lok Sabha questions, Rajya Sabha questions (since 2009), bills (since June 2024), session dates | [sansad.in](https://sansad.in/) questions, legislation and calendar APIs; Rajya Sabha questions from rsdoc.nic.in, which [sansad.in/rs/questions](https://sansad.in/rs/questions/questions-and-answers) reads | Fetched on import (`ingest-parliament`), one request at a time; settled sessions cached. Members are linked through sansad.in's member list, whose contact and family details are dropped |
 | Live headlines | 68 publishers' own RSS feeds (PIB, RBI, SEBI, national and state papers, TV news sites, opinion sections, Organiser and National Herald, Bar & Bench, fact-checkers, BBC Indian-language services, Amar Ujala, Dainik Bhaskar, Sakal, Dinamani, Sakshi, Prajavani, Mathrubhumi and more) and the [GDELT DOC 2.0 API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/); full list in [`backend/app/live/sources.py`](backend/app/live/sources.py) | Polled (robots.txt honoured, conditional requests, one request at a time per publisher, back-off). Each MP, Rajya Sabha member and MLA is also searched on GDELT by name, one request at a time within GDELT's rate limit. Only headline, link and time are stored; kept 60 days |
 | Rajya Sabha members | [sansad.in](https://sansad.in/rs/members) member list (sitting members) | Fetched on import (`ingest-rajya-sabha`); addresses and phone numbers are dropped |
 | Lok Sabha seat boundaries | [DataMeet `india_pc_2019_simplified`](https://github.com/datameet/maps/tree/master/parliamentary-constituencies) (CC0), 2008 delimitation; Assam and J&K seats were redrawn later and are flagged | Bundled (`frontend/public/india-pc.geojson`, rebuilt with `python -m app.cli build-seat-map`) |
@@ -107,6 +110,7 @@ python -m app.cli ingest-assemblies   # sitting MLAs from each state's latest as
 python -m app.cli ingest-legislative  # Lok Sabha activity and bills
 python -m app.cli ingest-rajya-sabha  # sitting Rajya Sabha members (sansad.in)
 python -m app.cli ingest-questions    # Lok Sabha questions since 2009 + purchaser name matches
+python -m app.cli ingest-parliament   # latest from sansad.in: both houses' questions, bills, session dates
 python -m app.cli ingest-events       # sourced purchaser events
 python -m app.cli brief               # regenerate the AI brief
 python -m app.cli ingest-fcra-status LIST.xlsx --status Cancelled --source-url URL
@@ -142,7 +146,7 @@ Set in `backend/.env` (see `.env.example`):
 | `ADMIN_API_KEY` | Enables the admin import endpoint, sent as an `X-Admin-Key` header. Off when unset. |
 | `ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API. |
 | `DATABASE_URL` | Postgres URL. Empty means a local SQLite file. |
-| `ENABLE_SCHEDULED_INGEST` | `1` re-imports Lok Sabha activity weekly inside the API process. |
+| `ENABLE_SCHEDULED_INGEST` | `1` re-imports Lok Sabha activity weekly, and the latest Parliament sessions from sansad.in daily, inside the API process. |
 | `RATE_LIMIT_PER_MINUTE` | Per-IP limit on `/api` requests (0 = off). |
 | `LIVE_ENABLED` | `1` (default) polls live feeds inside the API process. Set `0` when a separate `python -m app.cli live-worker` does it. |
 | `LIVE_RETENTION_DAYS` | How long live headlines are kept (default 60). |
@@ -196,6 +200,7 @@ docker-compose.yml  Postgres + API + web
 - Purchaser **industry** is empty until you add a sourced `data/donor_industry.csv`.
 - Candidate figures are self-declared. **"Criminal cases" are pending cases declared in the affidavit, not convictions.**
 - A date overlap between a bond and an event is **not** evidence of a connection, and the UI says so.
+- Questions of the current Lok Sabha and private members' bills are linked to MP profiles through sansad.in's member number and seat, and only when the names also agree; Data quality reports how many askers aren't linked. Rajya Sabha questions carry sansad.in's member number, so they link exactly, but only sitting members have profiles. Bills introduced before June 2024 are not included yet.
 - Question-to-company links are exact matches of a company's distinctive name in the question *title* only. Single-word names, generic names and individuals are never matched, so some real mentions are missed by design.
 - Lok Sabha by-elections (e.g. Wayanad and Nanded, Nov 2024) are kept as separate elections; Lok Sabha 2024 statistics use the 543 general-election seats.
 - Lok Sabha 2024 includes every candidate MyNeta analysed. About 580 of them don't appear on MyNeta's constituency lists and MyNeta gives no reason; they are included (as in ADR's published totals) and never marked as winners.
