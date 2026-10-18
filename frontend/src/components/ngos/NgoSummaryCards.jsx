@@ -1,17 +1,11 @@
-import { Building2, Globe, Landmark, ShieldAlert } from 'lucide-react';
-import { formatInr } from '../../lib/format';
+import { formatCrore, num } from '../../lib/format';
+import { Skeleton } from '../ui/Panel';
 
-function Card({ label, value, note, icon: Icon, tone }) {
+function Figure({ value, label }) {
   return (
-    <div className="glass-panel rounded-2xl p-5 flex items-center justify-between shadow-lg relative overflow-hidden">
-      <div>
-        <span className="text-xs text-slate-400 font-medium">{label}</span>
-        <h3 className={`text-2xl font-semibold mt-1 tracking-tight ${tone}`}>{value}</h3>
-        <span className="text-[12px] text-slate-500 block mt-1">{note}</span>
-      </div>
-      <div className="w-10 h-10 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-center text-cyan-400">
-        <Icon className="w-5 h-5" />
-      </div>
+    <div className="py-4 sm:px-5 first:pl-0">
+      <div className="figure text-[28px] sm:text-[32px] font-semibold leading-none">{value}</div>
+      <div className="mt-2 text-[13px] text-ink-2">{label}</div>
     </div>
   );
 }
@@ -19,19 +13,28 @@ function Card({ label, value, note, icon: Icon, tone }) {
 export default function NgoSummaryCards({ stats }) {
   if (!stats) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[...Array(4)].map((_, i) => <div key={i} className="glass-panel h-28 rounded-2xl animate-pulse" />)}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-rule py-5" aria-busy="true">
+        {[0, 1, 2, 3].map((i) => <div key={i}><Skeleton className="h-8 w-32" /><Skeleton className="h-3.5 w-40 mt-3" /></div>)}
       </div>
     );
   }
-  const unverified =
-    stats.total_ngos_count - stats.active_ngos_count - stats.suspended_ngos_count - stats.cancelled_ngos_count;
+  const verified = stats.active_ngos_count + stats.suspended_ngos_count + stats.cancelled_ngos_count;
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-      <Card label="Total Foreign Funding" value={formatInr(stats.total_funding)} note="Declared foreign receipts" icon={Globe} tone="text-white" />
-      <Card label="Status Unverified" value={unverified.toLocaleString('en-IN')} note="No verified registration status on file" icon={Building2} tone="text-slate-300" />
-      <Card label="Suspended / Cancelled" value={`${stats.suspended_ngos_count} / ${stats.cancelled_ngos_count}`} note="Verified MHA records only" icon={ShieldAlert} tone="text-red-400" />
-      <Card label="Annual Returns" value={stats.total_donations_count.toLocaleString('en-IN')} note="NGO × fiscal-year filings" icon={Landmark} tone="text-white" />
+    <div>
+      <section aria-label="NGO figures" className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-y border-rule lg:divide-x divide-rule">
+        <Figure value={formatCrore(stats.total_funding, 0)} label="Foreign contributions declared" />
+        <Figure value={num(stats.total_ngos_count)} label="NGOs that filed returns" />
+        <Figure value={num(stats.total_donations_count)} label="Annual returns" />
+        {verified > 0
+          ? <Figure value={`${num(stats.suspended_ngos_count)} / ${num(stats.cancelled_ngos_count)}`} label="Suspended / cancelled (MHA lists)" />
+          : <Figure value="5 years" label="FY2016-17 to FY2020-21" />}
+      </section>
+      {verified === 0 && (
+        <p className="mt-3 text-[12px] text-faint max-w-3xl">
+          Registration status (active, suspended or cancelled) is not part of the returns data, so NGOs are shown as
+          “Unverified” until an official MHA list is loaded.
+        </p>
+      )}
     </div>
   );
 }

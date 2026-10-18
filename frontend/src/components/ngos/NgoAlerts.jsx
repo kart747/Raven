@@ -1,72 +1,56 @@
-import { ShieldAlert, TrendingUp } from 'lucide-react';
 import { fiscalYear, formatInr } from '../../lib/format';
 import { useNgos } from '../../lib/queries';
+import { Panel, PanelHeader } from '../ui/Panel';
 import { STATUS_COLORS } from './constants';
 
-/** Year-over-year spikes and verified suspensions/cancellations (queried across the whole registry). */
+/** Year-over-year jumps and, once loaded from official MHA lists, suspensions and cancellations. */
 export default function NgoAlerts({ stats, onOpenNgo }) {
+  const verified = stats.suspended_ngos_count + stats.cancelled_ngos_count > 0;
   const suspended = useNgos({ status: 'Suspended', limit: 50 });
   const cancelled = useNgos({ status: 'Cancelled', limit: 50 });
-  const flagged = [...(suspended.data?.data || []), ...(cancelled.data?.data || [])];
+  const flagged = verified ? [...(suspended.data?.data || []), ...(cancelled.data?.data || [])] : [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="glass-panel rounded-2xl p-5 shadow-lg flex flex-col gap-4">
-        <div>
-          <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4 text-cyan-400" /> Year-over-year increases
-          </h3>
-          <p className="text-[12px] text-slate-400">Largest rupee increases where a year at least doubled (base ≥ ₹1 Lakh, rise ≥ ₹25 Lakh); top 100. An increase is not by itself a sign of wrongdoing.</p>
-        </div>
-        <div className="divide-y divide-slate-900 overflow-y-auto max-h-[260px] pr-1">
-          {stats.flagged_spikes.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">No increases matching the threshold.</div>
-          ) : stats.flagged_spikes.map((s) => (
-            <div key={`${s.ngo_id}-${s.year}`} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="space-y-0.5">
-                <strong className="text-white block hover:text-cyan-400 cursor-pointer" onClick={() => onOpenNgo(s.ngo_id)}>{s.ngo_name}</strong>
-                <span className="text-[12px] text-slate-500 block">FCRA No: {s.fcra_registration_number} | State: {s.state}</span>
-              </div>
-              <div className="text-right flex-shrink-0 flex items-center gap-3">
-                <div>
-                  <span className="text-[12px] text-slate-500 block">{fiscalYear(s.year - 1)} → {fiscalYear(s.year)}</span>
-                  <span className="text-emerald-400 font-bold">{formatInr(s.previous_amount)} → {formatInr(s.current_amount)}</span>
+    <div className={`grid grid-cols-1 ${flagged.length ? 'lg:grid-cols-2' : ''} gap-6`}>
+      <Panel>
+        <PanelHeader size="md" title="Largest year-on-year increases"
+          description="Where an NGO's declared foreign contributions at least doubled from one year to the next (from at least ₹1 lakh, by at least ₹25 lakh). An increase is not by itself a sign of wrongdoing." />
+        {stats.flagged_spikes.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-muted">No increases meet the threshold.</p>
+        ) : (
+          <ol className={`mt-3 max-h-[420px] overflow-y-auto pr-1 ${flagged.length ? '' : 'lg:columns-2 lg:gap-10'}`}>
+            {stats.flagged_spikes.map((s) => (
+              <li key={`${s.ngo_id}-${s.year}`} className="break-inside-avoid py-2.5 border-b border-rule flex items-start justify-between gap-3 text-[13px]">
+                <div className="min-w-0">
+                  <button onClick={() => onOpenNgo(s.ngo_id)} className="text-left font-semibold text-ink hover:underline">{s.ngo_name}</button>
+                  <div className="text-[12px] text-faint">{s.state} · {fiscalYear(s.year - 1)} to {fiscalYear(s.year)}</div>
                 </div>
-                <div className="px-2 py-1 rounded bg-emerald-950/60 border border-emerald-800/40 text-emerald-400 font-bold text-[12px]">
-                  +{s.percentage_increase.toFixed(0)}%
+                <div className="text-right flex-shrink-0">
+                  <div className="num text-ink-2 whitespace-nowrap">{formatInr(s.previous_amount)} → <span className="text-ink font-semibold">{formatInr(s.current_amount)}</span></div>
+                  <div className="num text-[12px] text-muted">+{Math.round(s.percentage_increase).toLocaleString('en-IN')}%</div>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
 
-      <div className="glass-panel rounded-2xl p-5 shadow-lg flex flex-col gap-4">
-        <div>
-          <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-            <ShieldAlert className="w-4 h-4 text-red-400" /> Verified registration actions
-          </h3>
-          <p className="text-[12px] text-slate-400">Only statuses loaded from official MHA lists are shown</p>
-        </div>
-        <div className="divide-y divide-slate-900 overflow-y-auto max-h-[260px] pr-1">
-          {flagged.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">
-              No verified suspensions or cancellations loaded. Registration status is not part of the FCRA returns data —
-              import MHA's lists with <code className="text-slate-300">python -m app.cli ingest-fcra-status</code>.
-            </div>
-          ) : flagged.map((ngo) => (
-            <div key={ngo.id} className="py-3 flex items-center justify-between gap-3 text-xs">
-              <div className="space-y-0.5">
-                <strong className="text-white block hover:text-cyan-400 cursor-pointer" onClick={() => onOpenNgo(ngo.id)}>{ngo.name}</strong>
-                <span className="text-[12px] text-slate-500 block">FCRA No: {ngo.fcra_registration_number} | {ngo.state}</span>
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-[12px] font-bold border ${STATUS_COLORS[ngo.registration_status]}`}>
-                {ngo.registration_status}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+      {flagged.length > 0 && (
+        <Panel>
+          <PanelHeader size="md" title="Suspended or cancelled" description="From official MHA lists loaded into Raven." />
+          <ul className="mt-3 max-h-[420px] overflow-y-auto pr-1">
+            {flagged.map((ngo) => (
+              <li key={ngo.id} className="py-2.5 border-b border-rule flex items-center justify-between gap-3 text-[13px]">
+                <div className="min-w-0">
+                  <button onClick={() => onOpenNgo(ngo.id)} className="text-left font-semibold text-ink hover:underline">{ngo.name}</button>
+                  <div className="text-[12px] text-faint">FCRA {ngo.fcra_registration_number} · {ngo.state}</div>
+                </div>
+                <span className={`px-2 py-0.5 rounded border text-[12px] font-semibold ${STATUS_COLORS[ngo.registration_status]}`}>{ngo.registration_status}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </div>
   );
 }

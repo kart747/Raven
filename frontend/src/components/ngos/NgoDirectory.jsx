@@ -1,91 +1,79 @@
 import { useState } from 'react';
-import { Building2, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { formatInr } from '../../lib/format';
-import { useNgos } from '../../lib/queries';
+import { useDebounced, useNgos } from '../../lib/queries';
 import Pagination from '../ui/Pagination';
-import Spinner from '../ui/Spinner';
-import { INPUT, RESET_BTN, SECTOR_COLORS, STATUS_COLORS, statusLabel } from './constants';
+import { ErrorNote, INPUT, Panel, PanelHeader, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from '../ui/Panel';
+import { SECTOR_COLORS, STATUS_COLORS, statusLabel } from './constants';
 
-const LIMIT = 10;
+const LIMIT = 25;
 
 export default function NgoDirectory({ onOpenNgo }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [sector, setSector] = useState('');
   const [offset, setOffset] = useState(0);
-  const { data, isLoading, isError } = useNgos({ search, status, sector, limit: LIMIT, offset });
+  const query = useDebounced(search.trim());
+  const { data, isLoading, isError, isFetching, refetch } = useNgos({ search: query, status, sector, limit: LIMIT, offset });
   const rows = data?.data || [];
   const update = (setter) => (e) => { setter(e.target.value); setOffset(0); };
 
   return (
-    <div className="glass-panel rounded-2xl p-6 flex flex-col gap-6 shadow-xl">
-      <div>
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <Building2 className="w-5 h-5 text-cyan-400" /> NGO Directory
-        </h2>
-        <p className="text-xs text-slate-400">All NGOs in the FCRA returns data with their total foreign contributions</p>
-      </div>
+    <Panel className="flex flex-col gap-5">
+      <PanelHeader title="NGO directory" description="Every NGO in the FCRA returns data, largest total foreign contributions first. Select one for its returns." />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-          <input type="text" placeholder="Search NGO name or FCRA No..." value={search} onChange={update(setSearch)} className={`w-full pl-10 pr-4 ${INPUT}`} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" aria-hidden="true" />
+          <input type="search" placeholder="NGO name or FCRA number" aria-label="Search NGOs" value={search} onChange={update(setSearch)} className={`${INPUT} pl-9`} />
         </div>
-        <select value={status} onChange={update(setStatus)} className={`${INPUT} appearance-none`}>
-          <option value="">All Statuses</option>
+        <select value={status} onChange={update(setStatus)} className={INPUT} aria-label="Registration status">
+          <option value="">Any registration status</option>
           <option value="Active">Active</option>
           <option value="Suspended">Suspended</option>
           <option value="Cancelled">Cancelled</option>
           <option value="Unknown">Unverified</option>
         </select>
-        <select value={sector} onChange={update(setSector)} className={`${INPUT} appearance-none`}>
-          <option value="">All Sectors</option>
+        <select value={sector} onChange={update(setSector)} className={INPUT} aria-label="Sector">
+          <option value="">All sectors</option>
           {Object.keys(SECTOR_COLORS).map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => { setSearch(''); setStatus(''); setSector(''); setOffset(0); }} className={RESET_BTN}>Reset Filters</button>
       </div>
 
-      <div className="overflow-x-auto border border-slate-900 rounded-xl">
-        <table className="w-full text-left border-collapse">
+      <div className={TABLE_WRAP}>
+        <table className={TABLE}>
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
-              <th className="p-4">NGO Name & FCRA No.</th>
-              <th className="p-4">State</th>
-              <th className="p-4" title="Inferred from the organisation name">Sector (inferred)</th>
-              <th className="p-4 text-center">Status</th>
-              <th className="p-4 text-right">Total Foreign Funding</th>
-              <th className="p-4 text-center">Details</th>
+            <tr>
+              <th className={TH}>NGO</th>
+              <th className={TH}>State</th>
+              <th className={TH} title="Inferred from the organisation's name">Sector (inferred)</th>
+              <th className={TH}>Status</th>
+              <th className={`${TH} text-right`}>Foreign contributions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900 text-sm">
+          <tbody className={isFetching && !isLoading ? 'opacity-60 transition-opacity' : ''}>
             {isLoading ? (
-              <tr><td colSpan="6" className="p-8"><Spinner label="Loading NGO registry..." /></td></tr>
+              <tr><td colSpan="5" className="px-3"><SkeletonRows rows={10} /></td></tr>
             ) : isError ? (
-              <tr><td colSpan="6" className="p-8 text-center text-red-400 text-xs">Could not load NGOs. Is the API running?</td></tr>
+              <tr><td colSpan="5"><ErrorNote onRetry={refetch}>Could not load NGOs.</ErrorNote></td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan="6" className="p-8 text-center text-slate-500">No matching NGO records found.</td></tr>
+              <tr><td colSpan="5" className="py-10 text-center text-muted">No NGOs match these filters.</td></tr>
             ) : rows.map((ngo) => (
-              <tr key={ngo.id} className="hover:bg-slate-900/20 transition-all">
-                <td className="p-4">
-                  <span className="font-bold text-white text-xs block">{ngo.name}</span>
-                  <span className="text-[12px] text-slate-500">FCRA Registration: {ngo.fcra_registration_number}</span>
+              <tr key={ngo.id} className="hover:bg-subtle/60">
+                <td className={TD}>
+                  <button onClick={() => onOpenNgo(ngo.id)} className="font-semibold text-ink text-left hover:underline">{ngo.name}</button>
+                  <div className="text-[12px] text-faint">FCRA {ngo.fcra_registration_number}</div>
                 </td>
-                <td className="p-4 text-xs text-slate-300">{ngo.state}</td>
-                <td className="p-4 text-xs text-slate-300">{ngo.sector}</td>
-                <td className="p-4 text-center">
-                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[12px] font-bold border ${STATUS_COLORS[ngo.registration_status]}`}>
+                <td className={`${TD} text-ink-2`}>{ngo.state}</td>
+                <td className={`${TD} text-ink-2`}>{ngo.sector}</td>
+                <td className={TD}>
+                  <span className={`inline-flex px-1.5 py-0.5 rounded border text-[11px] font-semibold ${STATUS_COLORS[ngo.registration_status]}`}>
                     {statusLabel(ngo.registration_status)}
                   </span>
                 </td>
-                <td className="p-4 text-right">
-                  <span className="text-emerald-400 font-bold tracking-tight">{formatInr(ngo.total_foreign_funding)}</span>
-                  <span className="text-[12px] text-slate-500 block mt-0.5">{ngo.donation_count} annual returns</span>
-                </td>
-                <td className="p-4 text-center">
-                  <button onClick={() => onOpenNgo(ngo.id)}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold rounded">
-                    View
-                  </button>
+                <td className={`${TD} text-right`}>
+                  <span className="num text-ink font-semibold">{formatInr(ngo.total_foreign_funding)}</span>
+                  <div className="text-[12px] text-faint">{ngo.donation_count} annual returns</div>
                 </td>
               </tr>
             ))}
@@ -93,7 +81,7 @@ export default function NgoDirectory({ onOpenNgo }) {
         </table>
       </div>
 
-      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="NGOs" onChange={setOffset} />
-    </div>
+      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="NGOs" onChange={setOffset} fetching={isFetching && !isLoading} />
+    </Panel>
   );
 }

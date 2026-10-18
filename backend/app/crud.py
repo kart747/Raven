@@ -424,7 +424,7 @@ def get_ngo_stats(db: Session):
         models.NGO.sector,
         func.sum(models.NGODonation.amount).label("total_funding")
     ).join(models.NGODonation, models.NGO.id == models.NGODonation.ngo_id)\
-     .group_by(models.NGO.id).order_by(desc("total_funding")).limit(5).all()
+     .group_by(models.NGO.id).order_by(desc("total_funding")).limit(10).all()
 
     top_ngos = []
     for ngo_id, name, fcra, state, sector, total in top_ngos_raw:
