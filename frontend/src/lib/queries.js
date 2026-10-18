@@ -57,11 +57,12 @@ export const usePibReleases = () =>
 export const useNgoStats = () =>
   useQuery({ queryKey: ['ngo-stats'], queryFn: () => apiGet('/api/v1/ngos/stats') });
 
-export const useNgos = (params) =>
+export const useNgos = (params, { enabled = true } = {}) =>
   useQuery({
     queryKey: ['ngos', params],
     queryFn: () => apiGet('/api/v1/ngos', params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
 export const useNgoDonations = (params) =>
@@ -201,7 +202,7 @@ export function useApiStatus() {
   return useQuery({
     queryKey: ['api-status'],
     queryFn: async () => {
-      const result = await apiGet('/');
+      const result = await apiGet('/api/v1/health');
       queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' && q.queryKey[0] !== 'api-status' });
       return result;
     },

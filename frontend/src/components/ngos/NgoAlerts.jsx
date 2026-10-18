@@ -6,8 +6,8 @@ import { STATUS_COLORS } from './constants';
 /** Year-over-year jumps and, once loaded from official MHA lists, suspensions and cancellations. */
 export default function NgoAlerts({ stats, onOpenNgo }) {
   const verified = stats.suspended_ngos_count + stats.cancelled_ngos_count > 0;
-  const suspended = useNgos({ status: 'Suspended', limit: 50 });
-  const cancelled = useNgos({ status: 'Cancelled', limit: 50 });
+  const suspended = useNgos({ status: 'Suspended', limit: 50 }, { enabled: verified });
+  const cancelled = useNgos({ status: 'Cancelled', limit: 50 }, { enabled: verified });
   const flagged = verified ? [...(suspended.data?.data || []), ...(cancelled.data?.data || [])] : [];
 
   return (

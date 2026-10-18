@@ -178,7 +178,8 @@ def test_api_endpoints_respond_on_an_empty_database(tmp_path):
     script = """
 from fastapi.testclient import TestClient
 from app.main import app
-paths = ["/api/v1/parties", "/api/v1/parties/scoreboard", "/api/v1/donations", "/api/v1/donations/stats", "/api/v1/candidates",
+paths = ["/api/v1/health", "/api/v1/parties", "/api/v1/parties/scoreboard", "/api/v1/donations", "/api/v1/donations?sort=newest",
+         "/api/v1/donations?sort=oldest", "/api/v1/donations/stats", "/api/v1/candidates", "/api/v1/mp-activity",
          "/api/v1/candidates/state-summary", "/api/v1/candidates/elections", "/api/v1/ngos",
          "/api/v1/ngos/stats", "/api/v1/ngos/state-totals", "/api/v1/mp-activity/stats", "/api/v1/questions",
          "/api/v1/questions/stats", "/api/v1/questions/ministries", "/api/v1/bonds/flows", "/api/v1/seats/lok-sabha-2024", "/api/v1/asset-growth",
@@ -190,6 +191,8 @@ with TestClient(app) as client:
     bad = [(p, client.get(p).status_code) for p in paths]
     bad = [b for b in bad if b[1] != 200]
     assert not bad, bad
+    assert client.get("/api/v1/donations?sort=bogus").status_code == 422
+    assert client.get("/api/v1/mp-activity/stats").json()["parties"] == []
 print("ok")
 """
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'empty.db'}", "GROQ_API_KEY": "", "LIVE_ENABLED": "0"}

@@ -20,11 +20,12 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
-from sqlalchemy import and_, case, desc, func, or_
+from sqlalchemy import and_, case, desc, func, or_, text
 from sqlalchemy.orm import Session
 
 from . import crud, models, schemas
 from .brief_worker import generate_and_save_weekly_brief
+from .cache import cached
 from .database import ensure_schema, get_db, SessionLocal
 from .pib_ingest import PIB_FEEDS, get_cached_pib_releases
 from .import_member_terms import career as member_career
@@ -157,6 +158,18 @@ async def rate_limit(request, call_next):
     return await call_next(request)
 
 
+@app.middleware("http")
+async def cache_headers(request, call_next):
+    """Let browsers reuse GET responses for two minutes (a reload doesn't refetch every figure); live news and the
+    health check are always fetched fresh."""
+    response = await call_next(request)
+    path = request.url.path
+    if (request.method == "GET" and response.status_code == 200 and path.startswith("/api/v1/")
+            and not path.startswith(("/api/v1/live", "/api/v1/health")) and "cache-control" not in response.headers):
+        response.headers["Cache-Control"] = "public, max-age=120"
+    return response
+
+
 def require_admin(x_admin_key: Optional[str] = Header(None)):
     expected = os.getenv("ADMIN_API_KEY")
     if not expected:
@@ -192,6 +205,13 @@ def paged(results, total, limit, offset):
 @app.get("/")
 def read_root():
     return {"message": "Welcome to Raven API. Go to /docs for API documentation."}
+
+
+@app.get("/api/v1/health")
+def read_health(db: Session = Depends(get_db)):
+    """Answers when the API and its database respond (uptime checks, and the UI's "can't reach the API" banner)."""
+    db.execute(text("SELECT 1"))
+    return {"ok": True}
 
 
 # --- Parties ---
@@ -245,6 +265,7 @@ def read_donations(
 
 
 @app.get("/api/v1/donations/stats", response_model=schemas.DashboardStats)
+@cached()
 def read_donations_stats(
     year: Optional[int] = Query(None, description="Filter stats by fiscal year"),
     db: Session = Depends(get_db)
@@ -289,6 +310,7 @@ def read_candidates(
 
 
 @app.get("/api/v1/candidates/elections")
+@cached()
 def read_candidate_elections(db: Session = Depends(get_db)):
     """Elections with imported affidavits, newest first."""
     rows = db.query(
@@ -329,6 +351,7 @@ def read_candidate_parties(
 
 
 @app.get("/api/v1/candidates/state-summary")
+@cached()
 def read_candidate_state_summary(
     house: str = Query("Lok Sabha", description="'Lok Sabha' (all candidates) or 'Vidhan Sabha' (sitting MLAs)"),
     db: Session = Depends(get_db),
@@ -354,6 +377,7 @@ def read_candidate_state_summary(
 
 
 @app.get("/api/v1/ngos/state-totals")
+@cached()
 def read_ngo_state_totals(db: Session = Depends(get_db)):
     """Total declared foreign contributions per state (for the map)."""
     rows = db.query(models.NGO.state, func.sum(models.NGODonation.amount))\
@@ -490,6 +514,7 @@ def read_ngos(
 
 
 @app.get("/api/v1/ngos/stats", response_model=schemas.NGOStats)
+@cached()
 def read_ngos_stats(db: Session = Depends(get_db)):
     """Aggregate NGO foreign funding statistics, including year-over-year spikes."""
     return crud.get_ngo_stats(db)
@@ -561,6 +586,7 @@ def read_mp_activity(
 
 
 @app.get("/api/v1/mp-activity/stats", response_model=schemas.MPActivityStats)
+@cached()
 def read_mp_activity_stats(db: Session = Depends(get_db)):
     return crud.get_mp_activity_stats(db)
 
@@ -826,6 +852,7 @@ def read_donor_profile(donor_id: int, db: Session = Depends(get_db)):
 
 # --- Lok Sabha seats (for the constituency map) ---
 @app.get("/api/v1/seats/lok-sabha-2024")
+@cached()
 def read_lok_sabha_seats(db: Session = Depends(get_db)):
     """Per seat: winner (with affidavit figures), number of candidates, how many declared cases, and the MP's id."""
     C = models.Candidate
@@ -856,6 +883,7 @@ def read_lok_sabha_seats(db: Session = Depends(get_db)):
 
 # --- Key facts: deterministic, sourced statements for the front page ---
 @app.get("/api/v1/insights")
+@cached()
 def read_insights(lang: str = Query("en", pattern="^(en|hi)$"), db: Session = Depends(get_db)):
     """Plain factual statements computed from the data. Each carries what it links to; no generated wording."""
     D, C, P = models.Donation, models.Candidate, models.Party
@@ -969,6 +997,7 @@ def read_insights(lang: str = Query("en", pattern="^(en|hi)$"), db: Session = De
 
 # --- Bond flows: largest purchasers -> parties ---
 @app.get("/api/v1/bonds/flows")
+@cached()
 def read_bond_flows(top: int = Query(15, ge=5, le=40), db: Session = Depends(get_db)):
     """Sankey-ready flows from the largest identified purchasers to the parties that encashed their bonds."""
     D = models.Donation
@@ -1012,6 +1041,7 @@ def _myneta_id(url: str | None) -> int | None:
 
 
 @app.get("/api/v1/asset-growth/elections")
+@cached()
 def read_asset_growth_elections(db: Session = Depends(get_db)):
     A = models.AssetComparison
     return [{"election": e, "previous_election": p, "count": n} for e, p, n in
@@ -1067,6 +1097,7 @@ def read_asset_growth(
 
 # --- Party scoreboard: one row per party across datasets ---
 @app.get("/api/v1/parties/scoreboard")
+@cached()
 def read_party_scoreboard(min_seats: int = Query(1, ge=0), db: Session = Depends(get_db)):
     """Bonds received, 2024 MPs, sitting MLAs and declared-case shares per party."""
     D, C = models.Donation, models.Candidate
@@ -1750,6 +1781,7 @@ def read_questions(
 
 
 @app.get("/api/v1/questions/stats")
+@cached()
 def read_question_stats(lok_sabha: Optional[int] = Query(None, ge=15, le=18), db: Session = Depends(get_db)):
     Q = models.ParliamentQuestion
     flt = [Q.lok_sabha == lok_sabha] if lok_sabha else []
@@ -1769,6 +1801,7 @@ def read_question_stats(lok_sabha: Optional[int] = Query(None, ge=15, le=18), db
 
 
 @app.get("/api/v1/questions/ministries")
+@cached()
 def read_question_ministries(db: Session = Depends(get_db)):
     Q = models.ParliamentQuestion
     return [m for (m,) in db.query(Q.ministry).filter(Q.ministry.isnot(None)).distinct().order_by(Q.ministry)]
@@ -1776,6 +1809,7 @@ def read_question_ministries(db: Session = Depends(get_db)):
 
 # --- Data quality: coverage and freshness of every dataset ---
 @app.get("/api/v1/data-quality")
+@cached(60)
 def read_data_quality(db: Session = Depends(get_db)):
     def last_loaded(model):
         ts = db.query(func.max(model.created_at)).scalar()
