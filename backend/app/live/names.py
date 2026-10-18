@@ -26,7 +26,11 @@ HONORIFICS = {"shri", "smt", "sri", "shrimati", "kumari", "dr", "mr", "mrs", "ms
               "chief", "union", "former", "ex", "actor", "actress", "star", "singer", "director", "cricketer", "captain",
               "leader", "senior", "advocate", "judge", "governor", "speaker", "deputy", "cec", "cji", "ec", "dgp",
               "ig", "sp", "dm", "ias", "ips", "adg", "sho", "ceo", "md", "cmd", "chairman", "founder", "mos",
-              "commissioner", "secretary", "officer", "inspector", "constable", "comrade", "maharaj", "acharya"}
+              "commissioner", "secretary", "officer", "inspector", "constable", "comrade", "maharaj", "acharya",
+              "youtuber", "influencer", "comedian", "journalist", "activist", "author", "writer", "poet", "filmmaker",
+              "producer", "businessman", "industrialist", "billionaire", "tycoon", "lawyer", "envoy", "ambassador",
+              "spokesperson", "athlete", "player", "coach", "batter", "bowler", "rapper", "musician", "anchor",
+              "editor", "professor", "scientist", "doctor", "cop", "veteran", "veterans", "legend", "legendary"}
 # A name containing any of these is a place, organisation, event or thing, not a person
 NOT_NAME_WORDS = {
     "police", "court", "ministry", "party", "government", "govt", "protest", "protests", "haat", "mantar", "horse",
@@ -46,10 +50,18 @@ NOT_NAME_WORDS = {
     "video", "watch", "photos", "explained", "exclusive", "opinion", "editorial", "column", "review", "case",
     "verdict", "hearing", "election", "elections", "polls", "poll", "result", "results", "budget", "summit",
     "hc", "sc", "cbi", "nia", "isro", "drdo", "rbi", "sebi", "iit", "iim", "aiims", "fir", "pil",
+    "maidan", "dasara", "dussehra", "diwali", "deepavali", "holi", "navratri", "ashtami", "navami", "puja", "pooja",
+    "pandal", "jayanti", "dham", "park", "kunj", "chowk", "ghat", "bagh", "garden", "gardens", "mela", "utsav",
+    "ashram", "colony", "highway", "expressway", "bypoll", "bypolls", "vigilance", "excise", "edit", "quick", "mint",
+    "relief", "lakh", "lakhs", "crore", "crores", "mini", "cooper", "goonj", "cm", "pm", "mp", "mla", "mps", "mlas",
+    "andhra", "bengal", "kashmir", "jammu", "uttar", "himachal", "arunachal", "madhya", "tamil", "keralam",
 }
 _PLACES_AND_PARTIES = ({s.lower() for s in CANONICAL_STATES}
                        | {a.lower() for a in (*STATE_ALIASES, *PARTY_ALIASES) if a.isascii()})
+# One-word states and parties anywhere in a span ("Manipur CM", "Odisha Vigilance") mean it isn't a person's name
+_PLACE_AND_PARTY_WORDS = {p for p in _PLACES_AND_PARTIES if " " not in p}
 _WORD = re.compile(r"[A-Za-z][A-Za-z.\-]*")
+_INITIALS = re.compile(r"(?:[A-Za-z]\.)+[A-Za-z]?")
 
 
 def clean(span: str) -> str | None:
@@ -62,14 +74,31 @@ def clean(span: str) -> str | None:
     if not 2 <= len(words) <= 5 or max(len(w) for w in words) < 3:
         return None
     lower = [w.lower() for w in words]
-    if NOT_NAME_WORDS.intersection(lower) or " ".join(lower) in _PLACES_AND_PARTIES:
+    if (NOT_NAME_WORDS.intersection(lower) or _PLACE_AND_PARTY_WORDS.intersection(lower)
+            or " ".join(lower) in _PLACES_AND_PARTIES):
         return None
-    return " ".join(w.capitalize() if w.isupper() and len(w) > 2 else w for w in words)
+    return " ".join(_display_word(w) for w in words)
+
+
+def _display_word(w: str) -> str:
+    if "." in w and _INITIALS.fullmatch(w + "."):     # "M.K" -> "M.K.", not "M.k"
+        return w.upper() + "."
+    return w.capitalize() if w.isupper() and len(w) > 2 else w
 
 
 def key(name: str) -> str:
-    """The same person written in different case or punctuation compares equal."""
-    return " ".join(w.lower() for w in _WORD.findall(name.replace(".", " ")))
+    """The same person written in different case, punctuation or spacing of initials compares equal:
+    "M.K. Stalin", "M K Stalin" and "MK Stalin" are all "mk stalin"."""
+    out, initials = [], ""
+    for w in _WORD.findall(name.replace(".", " ")):
+        if len(w) == 1:
+            initials += w.lower()
+            continue
+        if initials:
+            out.append(initials)
+            initials = ""
+        out.append(w.lower())
+    return " ".join(out + [initials] if initials else out)
 
 
 def _model():

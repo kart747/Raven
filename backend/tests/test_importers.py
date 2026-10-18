@@ -643,9 +643,13 @@ def test_people_in_headlines_keep_full_names_and_drop_places_and_organisations()
     assert clean("ELON MUSK") == "Elon Musk"
     assert clean("CEC Gyanesh Kumar") == "Gyanesh Kumar"
     for not_a_person in ("Jantar Mantar", "Delhi Police", "Tamil Nadu", "MLA", "Dipke", "Trojan Horse", "Dilli Haat",
-                         "Madras HC"):
+                         "Madras HC", "Ramlila Maidan", "Mysuru Dasara", "Lakh Relief", "Manipur CM", "Mint Quick Edit",
+                         "Shivaji Park", "Gandhi Jayanti", "Odisha Vigilance"):
         assert clean(not_a_person) is None, not_a_person
-    assert key("C. P. Radhakrishnan") == key("c p radhakrishnan")
+    assert clean("YouTuber Dhruv Rathee") == "Dhruv Rathee"
+    assert clean("M.K. Stalin") == "M.K. Stalin"
+    assert key("C. P. Radhakrishnan") == key("c p radhakrishnan") == key("CP Radhakrishnan")
+    assert key("M.K. Stalin") == key("MK Stalin")
     t = Tagger(mlas=[(50, "Ys Jagan Mohan Reddy")], mps=[(1, "Rahul Gandhi")])
     tags = t.tag("Rahul Gandhi meets Ys Jagan Mohan Reddy")
     found = ["Rahul Gandhi", "Jagan Mohan Reddy", "Dhruv Rathee"]
