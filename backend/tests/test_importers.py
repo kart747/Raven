@@ -563,13 +563,134 @@ def test_member_news_search_leaves_a_rate_limited_member_due(tmp_path, monkeypat
     db = sessionmaker(bind=engine)()
     replies = iter([("http-429", []),
                     ("ok", [{"title": "Kapil Sibal on the bill", "url": "https://a.in/1", "published_at": dt.datetime(2026, 10, 1)}])])
-    monkeypatch.setattr(people, "fetch_gdelt", lambda params: next(replies))
+    monkeypatch.setattr(people, "fetch_gdelt", lambda params, **kw: next(replies))
     assert people.search(db, "rs", "7") == {"status": "http-429", "new_items": 0}
     assert db.get(models.LivePersonFetch, ("rs", "7")).last_fetch_at is None      # still due
     assert people.search(db, "rs", "7") == {"status": "ok", "new_items": 1}
     person = db.get(models.LivePersonFetch, ("rs", "7"))
     assert person.last_fetch_at and person.items_total == 1
     assert db.get(models.LiveSource, "gdelt-people").items_total == 1
+
+
+def test_member_news_search_counts_a_member_searched_only_when_gdelt_answered(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import models
+    from app.database import Base
+    from app.live import people
+    from app.live.tagger import Tagger
+    t = Tagger(rs=[(7, "Kapil Sibal", None)])
+    monkeypatch.setattr(people, "_members", lambda: (t, people.names_by_member(t)))
+    engine = create_engine(f"sqlite:///{tmp_path / 'live.db'}")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    for status in ("robots-disallowed", "robots-unreachable", "http-503", "paused: GDELT rate limit"):
+        monkeypatch.setattr(people, "fetch_gdelt", lambda params, s=status, **kw: (s, []))
+        assert people.search(db, "rs", "7")["status"] == status
+        row = db.get(models.LivePersonFetch, ("rs", "7"))
+        assert row is None or row.last_fetch_at is None, status            # still due
+    monkeypatch.setattr(people, "fetch_gdelt", lambda params, **kw: ("error: non-JSON reply (phrase too short)", []))
+    people.search(db, "rs", "7")
+    assert db.get(models.LivePersonFetch, ("rs", "7")).last_fetch_at      # GDELT rejected the query itself: don't repeat it
+    assert people._retry("http-429")["retry_in"] >= 60 and people._retry("ok") == {}
+
+
+def test_gdelt_refusals_double_the_pause_and_an_answer_resets_it(monkeypatch):
+    from app.live import poller
+    monkeypatch.setattr(poller, "robots_status", lambda url, agent: "allowed")
+    monkeypatch.setattr(poller, "_gdelt_paused_until", 0.0)
+    monkeypatch.setattr(poller, "_gdelt_refusals", 0)
+    monkeypatch.setattr(poller, "GDELT_GAP_SECONDS", 0)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(poller.time, "time", lambda: clock[0])
+
+    class Reply:
+        def __init__(self, code, text=""):
+            self.status_code, self.text = code, text
+
+        def json(self):
+            return {"articles": []}
+    replies = iter([Reply(429), Reply(200, "Please limit requests to one every 5 seconds"), Reply(200, "{}"), Reply(429)])
+    monkeypatch.setattr(poller.requests, "get", lambda url, **kw: next(replies))
+    assert poller.fetch_gdelt({}) == ("http-429", [])
+    assert poller.gdelt_paused_for() == 15 * 60
+    assert poller.fetch_gdelt({}) == ("paused: GDELT rate limit", [])       # not asked while paused
+    clock[0] += 15 * 60
+    assert poller.fetch_gdelt({}) == ("http-429", [])                       # a refusal sent as plain text
+    assert poller.gdelt_paused_for() == 30 * 60                             # doubled
+    clock[0] += 30 * 60
+    assert poller.fetch_gdelt({}) == ("ok", [])
+    assert poller.fetch_gdelt({}) == ("http-429", []) and poller.gdelt_paused_for() == 15 * 60   # reset by the answer
+
+
+def test_gdelt_robots_txt_fetch_takes_a_turn_and_background_searches_dont_wait(monkeypatch):
+    from app.live import poller
+    monkeypatch.setattr(poller, "_gdelt_paused_until", 0.0)
+    monkeypatch.setattr(poller, "_gdelt_last", 0.0)
+    monkeypatch.setattr(poller, "GDELT_GAP_SECONDS", 60)
+    poller._robots.pop("https://api.gdeltproject.org", None)
+
+    class Robots:
+        status_code, text = 404, ""
+    monkeypatch.setattr(poller.requests, "get", lambda url, **kw: Robots())
+    # robots.txt was just fetched, so the query itself must wait its turn: a background search doesn't wait
+    assert poller.fetch_gdelt({}, wait=0) == ("paused: GDELT rate limit", [])
+    poller._robots.pop("https://api.gdeltproject.org", None)
+
+
+def test_people_in_the_news_are_searched_before_mlas(tmp_path, monkeypatch):
+    import datetime as dt
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import models
+    from app.database import Base
+    from app.live import people
+    from app.live.tagger import Tagger
+    engine = create_engine(f"sqlite:///{tmp_path / 'live.db'}")
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
+    db.add(models.LiveSource(key="x", name="X", category="national", url="https://x.in/feed", consecutive_failures=0, items_total=0))
+    recent = people.now() - dt.timedelta(hours=2)
+    for n, site in enumerate(["a.in", "b.in", "a.in"]):
+        db.add(models.LiveItem(id=n + 1, source_key="x", url=f"https://{site}/{n}", title=f"Diljit Dosanjh story {n}",
+                               published_at=recent, fetched_at=recent, category="national", language="en"))
+        db.add(models.LiveMention(item_id=n + 1, kind="person", ref="diljit dosanjh", label="Diljit Dosanjh"))
+    db.add(models.LiveItem(id=9, source_key="x", url="https://a.in/9", title="Once-named person", published_at=recent,
+                           fetched_at=recent, category="national", language="en"))
+    db.add(models.LiveMention(item_id=9, kind="person", ref="once named", label="Once Named"))
+    db.commit()
+    assert people.people_in_the_news(db) == ["diljit dosanjh"]             # one publisher is not enough
+
+    t = Tagger(mlas=[(5, "Some Mla Name")])
+    monkeypatch.setattr(people, "_members", lambda: (t, {("mla", "5"): ["some mla name"]}))
+    monkeypatch.setattr(people, "SessionLocal", Session)
+    monkeypatch.setattr(people, "ensure_schema", lambda: None)
+    asked = []
+    monkeypatch.setattr(people, "fetch_gdelt", lambda params, **kw: asked.append((params["query"], kw)) or ("ok", []))
+    assert people.run_next()["member"] == "person:diljit dosanjh"
+    assert asked == [('"Diljit Dosanjh" sourcecountry:IN sourcelang:english', {"wait": 0})]
+    assert people.run_next()["member"] == "mla:5"                           # the person is now searched
+
+
+def test_unrest_headlines_are_found_by_their_words_and_foreign_or_sporting_senses_left_out():
+    from app.live.unrest import is_unrest, level
+    yes = ["Bengaluru: 50 detained during anti-SIR protest at Town Hall", "Private bus operators to strike in Keralam from November 3",
+           "NHM employees’ strike in Telangana continues", "One killed, 4 injured in suspected Kuki-Naga clash in Manipur",
+           "मणिपुर में फिर भड़की हिंसा: कुकी समुदाय के 15 घर फूंके", "Bus headed for Kashmir pelted with stones in Haryana",
+           "US lawmakers raise police excesses on protesters during India visit", "Protesters clash with police in Leh"]
+    no = ["Over 1,800 arrested as France counts cost of violent protests", "Emirates flight suffers 'bird strike', delayed",
+          "India vs Pakistan clash in Dubai final", "Kohli's strike rate under scrutiny", "Fusion and star power strike a chord at Dasara",
+          "Shah Rukh film to clash with Salman at box office", "Supreme Court: internet access a fundamental right for children",
+          "फ्रांस में हिंसा बेकाबू: सड़कों पर उतरे लाखों लोग", "ఫ్రాన్స్‌లో నిరసనలు: భవనాలు దహనం", "Women's safety: domestic violence cases rise"]
+    assert [t for t in yes if not is_unrest(t)] == []
+    assert [t for t in no if is_unrest(t)] == []
+    assert is_unrest("Paris-style protest planned", names_indian_state=True)   # a foreign word with an Indian state named
+    assert level(big_stories=0, top_outlets=2, share=0.02, baseline=0.03, headlines=20) == "normal"
+    assert level(big_stories=3, top_outlets=3, share=0.02, baseline=None, headlines=20) == "elevated"
+    assert level(big_stories=1, top_outlets=2, share=0.09, baseline=0.05, headlines=30) == "elevated"   # 1.8x usual
+    assert level(big_stories=3, top_outlets=4, share=0.12, baseline=0.05, headlines=60) == "high"
+    assert level(big_stories=1, top_outlets=11, share=0.02, baseline=None, headlines=12) == "high"
 
 
 def test_unreadable_robots_txt_is_not_reported_as_disallowed_and_is_retried_soon(monkeypatch):

@@ -1,5 +1,6 @@
 """
-Latest headlines naming each MP, Rajya Sabha member and sitting MLA, from the GDELT DOC 2.0 API.
+Latest headlines naming each MP, Rajya Sabha member and sitting MLA, and anyone else the news is naming widely, from
+the GDELT DOC 2.0 API.
 
 The public feeds link a member only when one of their headlines happens to name them. This searches GDELT for
 each member by the names the tagger links to them, and keeps only headlines the tagger links to that member, so
@@ -9,24 +10,34 @@ each member by the names the tagger links to them, and keeps only headlines the 
   those searched longest ago
 - MPs and Rajya Sabha members are searched again after REFRESH_HOURS, MLAs after a week; opening a profile asks
   sooner (`refresh_one`)
-- every request takes a turn at the GDELT rate limit shared with the GDELT feed (`poller.fetch_gdelt`)
+- other people (actors, officials, activists: anyone two or more publishers named in the last day, found by
+  live/names.py) are searched every PERSON_REFRESH_HOURS while they stay in the news, before MLAs
+- every request takes a turn at the GDELT rate limit shared with the GDELT feed (`poller.fetch_gdelt`); background
+  searches take a turn only when one is free, so a profile someone opened is searched first
+- a member counts as searched only when GDELT answered; when it refused or Raven's turn didn't come, they stay due
 """
 import datetime
 import os
 import threading
 import time
+from collections import defaultdict
+from urllib.parse import urlsplit
+
+from sqlalchemy import func
 
 from ..database import SessionLocal, ensure_schema
 from .. import models
-from .poller import fetch_gdelt, now, store
+from .poller import fetch_gdelt, gdelt_paused_for, now, store
 from .sources import BY_KEY
-from .tagger import Tagger
+from .tagger import Tagger, normalise
 
 SOURCE = BY_KEY["gdelt-people"]
 KINDS = ("mp", "rs", "mla")
 REFRESH_HOURS = float(os.getenv("LIVE_PEOPLE_REFRESH_HOURS", "24"))
 MLA_REFRESH_HOURS = 24 * 7   # ~4,000 MLAs: a week per round at one search a minute, after MPs
 PROFILE_REFRESH_MINUTES = 60
+PERSON_REFRESH_HOURS = 6
+PEOPLE_IN_THE_NEWS = 20      # how many of the most-named other people are searched
 _cache: tuple[float, Tagger | None, dict] = (0.0, None, {})
 _cache_lock = threading.Lock()
 
@@ -71,35 +82,48 @@ def _source_row(db) -> models.LiveSource:
     return row
 
 
-def search(db, kind: str, ref: str) -> dict:
-    """Search GDELT for one member and store new headlines that name them."""
+def _answered(status: str) -> bool:
+    """Whether GDELT answered the query (with or without results). A refusal, Raven not getting a turn, or robots.txt
+    being unreadable leave the member due."""
+    return status == "ok" or status.startswith("error: non-JSON")   # the latter: GDELT rejected this query itself
+
+
+def search(db, kind: str, ref: str, wait: float = 30) -> dict:
+    """Search GDELT for one member (or, kind "person", someone else in the news) and store new headlines naming them."""
     tagger, names = _members()
     person = db.get(models.LivePersonFetch, (kind, ref))
     if person is None:
         person = models.LivePersonFetch(kind=kind, ref=ref, items_total=0)
         db.add(person)
-    if (kind, ref) not in names:   # no name distinctive enough to link a headline to them
+    if kind == "person":
+        label = db.query(func.max(models.LiveMention.label)).filter_by(kind="person", ref=ref).scalar()
+        wanted = normalise(label or "").strip()
+        terms = [label] if wanted else []
+        keep = lambda title, tags: wanted in normalise(title)  # noqa: E731
+    else:
+        terms = names.get((kind, ref), [])
+        keep = lambda title, tags: any((k, r) == (kind, ref) for k, r, _ in tags)  # noqa: E731
+    if not terms:   # no name distinctive enough to link a headline to them
         person.last_fetch_at, person.last_status = now(), "no distinctive name"
         db.commit()
         return {"status": person.last_status, "new_items": 0}
 
-    timespan = "3d" if person.last_fetch_at else "14d"
-    status, items = fetch_gdelt({"query": query(names[(kind, ref)]), "mode": "artlist", "format": "json",
-                                 "maxrecords": "50", "timespan": timespan, "sort": "datedesc"})
-    if status.startswith("paused"):   # not our turn: leave the member due so they are searched next time
+    timespan = "3d" if person.last_fetch_at and person.last_status == "ok" else "14d"
+    status, items = fetch_gdelt({"query": query(terms), "mode": "artlist", "format": "json",
+                                 "maxrecords": "50", "timespan": timespan, "sort": "datedesc"}, wait=wait)
+    if status.startswith("paused"):   # not our turn: nothing was asked, nothing to record
         db.rollback()
         return {"status": status, "new_items": 0}
 
     seen = now()
-    names_member = lambda title, tags: any((k, r) == (kind, ref) for k, r, _ in tags)  # noqa: E731
-    added = store(db, SOURCE, items, seen, tagger, keep=names_member) if items else 0
+    added = store(db, SOURCE, items, seen, tagger, keep=keep) if items else 0
     source = _source_row(db)
     source.last_fetch_at, source.last_status = seen, status
     source.consecutive_failures = 0 if status == "ok" else (source.consecutive_failures or 0) + 1
     if status == "ok":
         source.last_ok_at = seen
     source.items_total = (source.items_total or 0) + added
-    if status in ("http-429", "robots-unreachable"):   # GDELT pausing us, or our network down: still due
+    if not _answered(status):
         db.commit()
         return {"status": status, "new_items": 0}
     person.last_fetch_at, person.last_status = seen, status
@@ -108,20 +132,35 @@ def search(db, kind: str, ref: str) -> dict:
     return {"status": status, "new_items": added}
 
 
+def people_in_the_news(db, hours: int = 24, limit: int = PEOPLE_IN_THE_NEWS) -> list[str]:
+    """Keys of the other people (not MPs or MLAs) named most in news headlines lately, each by 2+ publishers."""
+    M, L = models.LiveMention, models.LiveItem
+    since = now() - datetime.timedelta(hours=hours)
+    publishers, headlines = defaultdict(set), defaultdict(int)
+    for ref, url in db.query(M.ref, L.url).join(L, L.id == M.item_id)\
+            .filter(M.kind == "person", L.published_at >= since, L.genre.is_(None)):
+        publishers[ref].add(urlsplit(url).netloc.removeprefix("www."))
+        headlines[ref] += 1
+    named = [ref for ref in headlines if len(publishers[ref]) >= 2]
+    return sorted(named, key=lambda r: headlines[r], reverse=True)[:limit]
+
+
 def run_next() -> dict | None:
-    """Search the member most in need of it, if any is due. For the scheduler."""
+    """Search the member (or person in the news) most in need of it, if any is due and GDELT has a free turn. For
+    the scheduler."""
     ensure_schema()
     _, names = _members()
     db = SessionLocal()
     try:
         last = {(p.kind, p.ref): p.last_fetch_at for p in db.query(models.LivePersonFetch)}
-        due_before = {kind: now() - datetime.timedelta(hours=MLA_REFRESH_HOURS if kind == "mla" else REFRESH_HOURS)
-                      for kind in KINDS}
-        due = [m for m in names if last.get(m) is None or last[m] < due_before[m[0]]]
+        refresh = {"mla": MLA_REFRESH_HOURS, "person": PERSON_REFRESH_HOURS}
+        due_before = {kind: now() - datetime.timedelta(hours=refresh.get(kind, REFRESH_HOURS)) for kind in (*KINDS, "person")}
+        candidates = list(names) + [("person", ref) for ref in people_in_the_news(db)]
+        due = [m for m in candidates if last.get(m) is None or last[m] < due_before[m[0]]]
         if not due:
             return None
         kind, ref = min(due, key=lambda m: (m[0] == "mla", last.get(m) or datetime.datetime.min))
-        return {"member": f"{kind}:{ref}", **search(db, kind, ref)}
+        return {"member": f"{kind}:{ref}", **search(db, kind, ref, wait=0)}
     finally:
         db.close()
 
@@ -137,9 +176,16 @@ def refresh_one(kind: str, ref: str) -> dict:
         result = search(db, kind, ref)
         person = db.get(models.LivePersonFetch, (kind, ref))
         searched = person.last_fetch_at if person else None
-        return {**result, "searched_at": searched.isoformat() + "Z" if searched else None}
+        return {**result, "searched_at": searched.isoformat() + "Z" if searched else None, **_retry(result["status"])}
     finally:
         db.close()
+
+
+def _retry(status: str) -> dict:
+    """When a search didn't run, roughly when asking again could work (seconds), for the UI."""
+    if _answered(status) or status in ("fresh", "no distinctive name"):
+        return {}
+    return {"retry_in": max(round(gdelt_paused_for()), 60)}
 
 
 SEARCH_SOURCE = BY_KEY["gdelt-search"]
@@ -151,7 +197,6 @@ _search_lock = threading.Lock()
 def search_news(phrase: str) -> dict:
     """Search GDELT for headlines containing a name anyone typed, and store those that contain it. The same phrase
     is searched at most once an hour."""
-    from .tagger import normalise
     ensure_schema()
     phrase = " ".join(phrase.split())
     wanted = normalise(phrase)
@@ -162,7 +207,7 @@ def search_news(phrase: str) -> dict:
     status, items = fetch_gdelt({"query": query([phrase]), "mode": "artlist", "format": "json",
                                  "maxrecords": "75", "timespan": "14d", "sort": "datedesc"})
     if status != "ok":
-        return {"status": status, "new_items": 0, "searched_at": None}
+        return {"status": status, "new_items": 0, "searched_at": None, **_retry(status)}
     seen = now()
     tagger, _ = _members()
     db = SessionLocal()

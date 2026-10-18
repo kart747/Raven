@@ -347,11 +347,11 @@ class LiveMention(Base):
 
 
 class LivePersonFetch(Base):
-    """When Raven last searched GDELT for headlines naming one MP or Rajya Sabha member."""
+    """When Raven last searched GDELT for headlines naming one MP, Rajya Sabha member, MLA or other person in the news."""
     __tablename__ = "live_person_fetches"
 
-    kind = Column(String, primary_key=True)          # mp | rs
-    ref = Column(String, primary_key=True)           # MPActivity id or RajyaSabhaMember id
+    kind = Column(String, primary_key=True)          # mp | rs | mla | person
+    ref = Column(String, primary_key=True)           # MPActivity, RajyaSabhaMember or Candidate id; person: names.key
     last_fetch_at = Column(DateTime, nullable=True, index=True)
     last_status = Column(String, nullable=True)
     items_total = Column(Integer, nullable=False, default=0)

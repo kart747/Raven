@@ -1540,6 +1540,35 @@ def read_live_states(hours: int = Query(24, ge=1, le=24 * 14), db: Session = Dep
             "note": "Headlines that name the state exactly, in English or an Indian language. Coverage varies by state."}
 
 
+_unrest_cache: dict = {}
+
+
+@app.get("/api/v1/live/unrest")
+def read_live_unrest(hours: int = Query(24, ge=6, le=72), limit: int = Query(8, ge=1, le=30),
+                     db: Session = Depends(get_db)):
+    """Protests and unrest in India's news over the last N hours: how much more than usual (`level`), the stories
+    carried by the most publishers, and the states they name. Found by words in headlines; see live/unrest.py."""
+    from .live.unrest import summarise
+    L = models.LiveItem
+    key = (hours, db.query(func.max(L.id)).scalar() or 0)   # recomputed only when new headlines arrive
+    if key not in _unrest_cache:
+        _unrest_cache.clear()
+        _unrest_cache[key] = summarise(db, hours)
+    summary = _unrest_cache[key]
+    chosen = [s for s in summary["stories"] if s["outlets"] >= 2][:limit]
+    by_id = {d["id"]: d for d in _live_dicts(db, db.query(L).filter(L.id.in_([i for s in chosen for i in s["ids"]])).all())}
+    stories = []
+    for s in chosen:
+        items = sorted((by_id[i] for i in s["ids"] if i in by_id), key=lambda d: d["published_at"], reverse=True)
+        if items:
+            stories.append({"lead": by_id.get(s["lead"], items[0]), "outlets": s["outlets"], "headlines": len(items),
+                            "items": items[:4], "states": s["states"], "latest": items[0]["published_at"]})
+    return {**{k: v for k, v in summary.items() if k != "stories"}, "stories": stories,
+            "note": "Found automatically from words in headlines (protest, strike, bandh, clash, curfew and their "
+                    "equivalents in Indian languages); it can miss a story or include an unrelated one. Headlines "
+                    "about other countries are left out. Opinion pieces and party publications are not counted."}
+
+
 @app.post("/api/v1/live/member-news")
 async def refresh_member_news(kind: str = Query(..., pattern="^(mp|rs|mla)$"), ref: int = Query(...),
                               db: Session = Depends(get_db)):
@@ -1646,9 +1675,15 @@ def read_live_entity(kind: str = Query(..., pattern="^(mp|rs|mla|person|party|pu
 
 @app.get("/api/v1/live/stream")
 async def stream_live(request: Request, after: int = Query(0, ge=0)):
-    """Server-sent events: pushes each new headline as it is collected."""
+    """Server-sent events: pushes each new headline as it is collected, after headline `after` (0: from now)."""
     async def events():
         last = after
+        if not last:
+            db = SessionLocal()
+            try:
+                last = db.query(func.max(models.LiveItem.id)).scalar() or 0
+            finally:
+                db.close()
         idle = 0
         def newer_than(item_id):
             db = SessionLocal()

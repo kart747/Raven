@@ -167,20 +167,31 @@ def _due(row: models.LiveSource, source: Source) -> bool:
 
 
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
-GDELT_GAP_SECONDS = 6          # GDELT asks for at most one request every 5 seconds, from all of Raven together
-GDELT_PAUSE_SECONDS = 15 * 60  # after GDELT says we are over its limit
+# GDELT asks for at most one request every 5 seconds, from all of Raven together. In practice it can refuse requests
+# for minutes after one is answered, and refused requests seem to extend that, so after a refusal Raven waits 15
+# minutes, doubling with each refusal in a row (up to 2 hours), and starts again from 15 after an answer.
+GDELT_GAP_SECONDS = float(os.getenv("GDELT_GAP_SECONDS", "6"))
+GDELT_PAUSE_SECONDS = 15 * 60
+GDELT_MAX_PAUSE_SECONDS = 2 * 3600
 _gdelt_lock = threading.Lock()
 _gdelt_last = 0.0
 _gdelt_paused_until = 0.0
+_gdelt_refusals = 0
 
 
 def gdelt_slot(wait: float = 30) -> bool:
-    """Wait for a turn to call GDELT. False while GDELT has asked us to slow down, or if no turn came within `wait`."""
+    """Wait for a turn to call GDELT. False while GDELT has asked us to slow down, or if no turn came within `wait`
+    (0: only if a turn is free now, for background work that can try again later)."""
     global _gdelt_last
-    if time.time() < _gdelt_paused_until or not _gdelt_lock.acquire(timeout=wait):
+    deadline = time.time() + wait
+    if time.time() < _gdelt_paused_until:
+        return False
+    if not (_gdelt_lock.acquire(timeout=wait) if wait > 0 else _gdelt_lock.acquire(blocking=False)):
         return False
     try:
         gap = _gdelt_last + GDELT_GAP_SECONDS - time.time()
+        if gap > max(deadline - time.time(), 0):
+            return False
         if gap > 0:
             time.sleep(gap)
         _gdelt_last = time.time()
@@ -189,22 +200,45 @@ def gdelt_slot(wait: float = 30) -> bool:
         _gdelt_lock.release()
 
 
-def fetch_gdelt(params: dict, agent: str = USER_AGENT) -> tuple[str, list[dict]]:
-    """(status, items) for one GDELT DOC API query, taking a turn at the shared rate limit."""
-    global _gdelt_paused_until
+def gdelt_paused_for() -> float:
+    """Seconds until Raven asks GDELT again after a refusal (0 when it isn't paused)."""
+    return max(_gdelt_paused_until - time.time(), 0.0)
+
+
+def _gdelt_refused():
+    global _gdelt_paused_until, _gdelt_refusals
+    _gdelt_refusals += 1
+    pause = min(GDELT_PAUSE_SECONDS * 2 ** (_gdelt_refusals - 1), GDELT_MAX_PAUSE_SECONDS)
+    _gdelt_paused_until = time.time() + pause
+    logger.info("GDELT refused a request (%d in a row): pausing %d minutes", _gdelt_refusals, pause // 60)
+
+
+def fetch_gdelt(params: dict, agent: str = USER_AGENT, wait: float = 30) -> tuple[str, list[dict]]:
+    """(status, items) for one GDELT DOC API query, taking a turn at the shared rate limit. Status "paused: ..."
+    means Raven did not ask (not its turn); "http-429" means GDELT refused."""
+    global _gdelt_last, _gdelt_refusals
+    if time.time() < _gdelt_paused_until:
+        return "paused: GDELT rate limit", []
+    origin = "https://api.gdeltproject.org"
+    cached = _robots.get(origin)
     robots = robots_status(GDELT_URL, agent)
+    if _robots.get(origin) is not cached:   # robots.txt was just fetched: that was a request to GDELT too
+        _gdelt_last = time.time()
     if robots != "allowed":
         return robots, []
-    if not gdelt_slot():
+    if not gdelt_slot(wait):
         return "paused: GDELT rate limit", []
     r = requests.get(GDELT_URL, params=params, headers={"User-Agent": agent}, timeout=TIMEOUT)
-    if r.status_code == 429:
-        _gdelt_paused_until = time.time() + GDELT_PAUSE_SECONDS
+    # GDELT sometimes refuses with a 200 and a plain-text "Please limit requests" message
+    if r.status_code == 429 or (r.status_code == 200 and "limit requests" in r.text[:200].lower()):
+        _gdelt_refused()
+        return "http-429", []
     if r.status_code != 200:
         return f"http-{r.status_code}", []
+    _gdelt_refusals = 0
     try:
         return "ok", parse_gdelt(r.json())
-    except ValueError:   # GDELT answers a malformed or too-frequent query with plain text
+    except ValueError:   # GDELT answers a malformed query (a phrase too short or too common) with plain text
         return "error: non-JSON reply (" + r.text[:80].strip() + ")", []
 
 
