@@ -91,8 +91,8 @@ export default function BriefViewer() {
       ) : brief.brief_unavailable ? (
         <div className="glass-panel rounded-2xl p-12 text-center text-slate-400 border border-slate-900 flex flex-col items-center justify-center gap-3">
           <ShieldAlert className="w-8 h-8 text-cyan-500 animate-pulse" />
-          <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider">Brief Generation Unavailable</h3>
-          <p className="text-[11px] text-slate-400 max-w-md mx-auto leading-relaxed">
+          <h3 className="text-sm font-bold text-slate-200">Brief Generation Unavailable</h3>
+          <p className="text-[12px] text-slate-400 max-w-md mx-auto leading-relaxed">
             No brief has been generated yet. It is created in the background when GROQ_API_KEY is set; you can also run `python -m app.cli brief` in the backend.
           </p>
         </div>
@@ -107,11 +107,11 @@ export default function BriefViewer() {
           <div className="flex flex-col gap-5">
             <div className="glass-panel rounded-2xl p-6 border border-slate-900 shadow-lg flex flex-col gap-4">
               <div>
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 text-cyan-400" />
                   Audit Citation Index
                 </h3>
-                <p className="text-[10px] text-slate-400 mt-1">Verifiable audit trail for facts and numbers listed in this intelligence summary</p>
+                <p className="text-[12px] text-slate-400 mt-1">Verifiable audit trail for facts and numbers listed in this intelligence summary</p>
               </div>
 
               <div className="flex flex-col gap-2.5 mt-2">
@@ -126,7 +126,7 @@ export default function BriefViewer() {
                     >
                       <div className="space-y-0.5">
                         <strong className="text-slate-300 group-hover:text-cyan-400 font-semibold">{src.name}</strong>
-                        <span className="text-[10px] text-slate-500 block truncate max-w-[200px]">{src.url}</span>
+                        <span className="text-[12px] text-slate-500 block truncate max-w-[200px]">{src.url}</span>
                       </div>
                       <ExternalLink className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100" />
                     </a>
@@ -139,20 +139,20 @@ export default function BriefViewer() {
 
             {brief.source_citation?.input_data && (
               <details className="glass-panel rounded-2xl p-6 border border-slate-900 text-xs text-slate-400">
-                <summary className="cursor-pointer text-white uppercase tracking-wider text-[10px] font-bold">
+                <summary className="cursor-pointer text-white text-[12px] font-bold">
                   Data given to the model
                 </summary>
-                <p className="text-[10px] text-slate-500 mt-2">
+                <p className="text-[12px] text-slate-500 mt-2">
                   The brief may only use these figures. Check any number in the brief against them.
                 </p>
-                <pre className="mt-3 whitespace-pre-wrap text-[10px] leading-relaxed text-slate-300">{brief.source_citation.input_data}</pre>
+                <pre className="mt-3 whitespace-pre-wrap text-[12px] leading-relaxed text-slate-300">{brief.source_citation.input_data}</pre>
               </details>
             )}
 
             {/* Model Card Metadata */}
             <div className="glass-panel rounded-2xl p-6 border border-slate-900 text-xs text-slate-400 space-y-3">
-              <strong className="text-white block uppercase tracking-wider text-[10px]">Model & Agent Specs</strong>
-              <div className="grid grid-cols-2 gap-2 text-[10px] border-t border-b border-slate-900 py-2.5">
+              <strong className="text-white block text-[12px]">Model & Agent Specs</strong>
+              <div className="grid grid-cols-2 gap-2 text-[12px] border-t border-b border-slate-900 py-2.5">
                 <div>
                   <span className="text-slate-500 block">LLM</span>
                   <strong className="text-slate-300">{brief.source_citation?.model || 'Unknown'}</strong>
@@ -170,7 +170,7 @@ export default function BriefViewer() {
                   <strong className="text-slate-300">0.2</strong>
                 </div>
               </div>
-              <p className="text-[9px] leading-relaxed text-slate-500">
+              <p className="text-[12px] leading-relaxed text-slate-500">
                 AI-generated summary of the loaded datasets only (electoral bonds, FCRA returns, PIB releases, Lok Sabha bills). Regenerated weekly. It can contain mistakes, so verify figures against the data above.
               </p>
             </div>

@@ -11,7 +11,7 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
   const { data: c, isLoading, isError } = useCandidateProfile(candidateId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80" onClick={onClose}>
       <div className="glass-panel w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border-cyan-500/20" onClick={(e) => e.stopPropagation()}>
         {isLoading ? <div className="p-16"><Spinner label="Loading..." /></div> : isError || !c ? (
           <div className="p-16 text-center text-xs text-red-400">Could not load this candidate.</div>
@@ -19,7 +19,7 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
           <>
             <div className="p-6 border-b border-slate-900 flex justify-between items-start gap-4">
               <div>
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">
+                <span className="text-[12px] text-cyan-400 font-bold">
                   {c.house === 'Vidhan Sabha' ? 'MLA' : c.is_winner ? 'Elected' : 'Candidate'} · {c.election}
                 </span>
                 <h3 className="text-lg font-bold text-white">{c.name}</h3>
@@ -35,7 +35,7 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
             <div className="p-6 flex flex-col gap-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="text-xs space-y-1.5">
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Affidavit</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Affidavit</h4>
                   <div className="flex justify-between"><span className="text-slate-400">Declared assets</span><span className="text-emerald-400 font-bold">{formatCrore(c.assets)}</span></div>
                   <div className="flex justify-between"><span className="text-slate-400">Declared liabilities</span><span className="text-slate-200">{formatCrore(c.liabilities)}</span></div>
                   <div className="flex justify-between"><span className="text-slate-400">Pending criminal cases declared</span>
@@ -49,14 +49,14 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
                   )}
                 </div>
                 <div className="text-xs space-y-1.5">
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Change since previous affidavit</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Change since previous affidavit</h4>
                   {c.asset_change ? (
                     <>
                       <div className="flex justify-between"><span className="text-slate-400">{c.asset_change.previous_election}</span><span className="text-slate-200">{formatCrore(c.asset_change.previous_assets)}</span></div>
                       <div className="flex justify-between"><span className="text-slate-400">{c.election}</span><span className="text-slate-200">{formatCrore(c.asset_change.assets)}</span></div>
                       <div className="flex justify-between"><span className="text-slate-400">Change</span>
                         <span className="font-bold text-emerald-400">{pctChange(c.asset_change.assets, c.asset_change.previous_assets)}</span></div>
-                      {c.asset_change.remarks && <div className="text-[10px] text-slate-500">{c.asset_change.remarks}</div>}
+                      {c.asset_change.remarks && <div className="text-[12px] text-slate-500">{c.asset_change.remarks}</div>}
                       <a href={c.asset_change.comparison_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-400 hover:text-white">
                         Side-by-side on MyNeta <ExternalLink className="w-3 h-3" />
                       </a>
@@ -69,13 +69,13 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
 
               {c.seat_field.length > 1 && (
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Everyone who stood in {c.constituency} ({c.seat_field.length})</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Everyone who stood in {c.constituency} ({c.seat_field.length})</h4>
                   <div className="flex flex-col gap-0.5 max-h-64 overflow-y-auto pr-1 text-xs">
                     {c.seat_field.map((o) => (
                       <button key={o.id} onClick={() => onOpenCandidate(o.id)}
                         className={`flex justify-between gap-3 p-1.5 rounded text-left hover:bg-slate-900 ${o.id === c.id ? 'bg-slate-900/70' : ''}`}>
                         <span className="text-slate-200 truncate">{o.name} <span className="text-slate-500">· {o.party_id}</span>
-                          {o.is_winner && <span className="ml-1 text-emerald-400 text-[10px] font-bold">WON</span>}</span>
+                          {o.is_winner && <span className="ml-1 text-emerald-400 text-[12px] font-bold">WON</span>}</span>
                         <span className="text-slate-400 flex-shrink-0 tabular-nums">{formatCrore(o.assets, 1)}{o.criminal_cases > 0 && <span className="text-red-400"> · {o.criminal_cases} cases</span>}</span>
                       </button>
                     ))}
@@ -83,7 +83,7 @@ export default function CandidateProfile({ candidateId, onClose, onOpenParty, on
                 </div>
               )}
 
-              <ul className="text-[10px] text-slate-500 list-disc pl-4 space-y-0.5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              <ul className="text-[12px] text-slate-500 list-disc pl-4 space-y-0.5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>
             </div>
           </>
         )}

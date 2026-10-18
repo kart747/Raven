@@ -56,7 +56,7 @@ export default function NgoCharts({ stats }) {
           <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
             <Landmark className="w-4 h-4 text-cyan-400" /> Top NGOs by Foreign Receipts
           </h3>
-          <p className="text-[10px] text-slate-400">Largest recipients across all years (₹ Crore)</p>
+          <p className="text-[12px] text-slate-400">Largest recipients across all years (₹ Crore)</p>
           <div className="w-full h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats.top_ngos} layout="vertical" margin={{ left: 15, right: 10, top: 10, bottom: 5 }}>
@@ -66,7 +66,7 @@ export default function NgoCharts({ stats }) {
                 <Tooltip cursor={{ fill: 'rgba(255,255,255,0.015)' }} content={<ChartTooltip render={(d) => (
                   <>
                     <div className="font-bold text-white mb-0.5">{d.ngo_name}</div>
-                    <div className="text-[9px] text-slate-500 mb-1.5">FCRA: {d.fcra_registration_number} | {d.state}</div>
+                    <div className="text-[12px] text-slate-500 mb-1.5">FCRA: {d.fcra_registration_number} | {d.state}</div>
                     <div>Total: <span className="text-emerald-400 font-bold">{formatInr(d.total_funding)}</span></div>
                     <div>Sector (inferred): <span className="text-cyan-400">{d.sector}</span></div>
                   </>
@@ -79,7 +79,7 @@ export default function NgoCharts({ stats }) {
 
         <div className="glass-panel rounded-2xl p-5 shadow-lg min-h-[350px]">
           <h3 className="text-sm font-bold text-white">Foreign Funding by Sector (inferred from name)</h3>
-          <p className="text-[10px] text-slate-400">₹ Crore across all years</p>
+          <p className="text-[12px] text-slate-400">₹ Crore across all years</p>
           <div className="w-full h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats.sector_shares} layout="vertical" margin={{ left: 15, right: 10, top: 10, bottom: 5 }}>
@@ -108,7 +108,7 @@ export default function NgoCharts({ stats }) {
         <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
           <Globe className="w-4 h-4 text-cyan-400" /> Sector ➔ NGO flows
         </h3>
-        <p className="text-[10px] text-slate-400">Largest 250 annual returns, top 3 recipients per sector</p>
+        <p className="text-[12px] text-slate-400">Largest 250 annual returns, top 3 recipients per sector</p>
         <div className="w-full h-[420px] mt-4 relative bg-slate-950/20 rounded-xl p-2 border border-slate-900/60">
           {flows.isLoading ? (
             <div className="absolute inset-0 flex items-center justify-center"><Spinner label="Building flows..." /></div>

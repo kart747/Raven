@@ -47,7 +47,7 @@ export default function NgoLedger({ onOpenNgo }) {
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold tracking-wider text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               <th className="p-4">Recipient NGO</th>
               <th className="p-4 text-center">Fiscal Year</th>
               <th className="p-4 text-right">Amount (INR)</th>
@@ -64,16 +64,16 @@ export default function NgoLedger({ onOpenNgo }) {
             ) : rows.map((don) => (
               <tr key={don.id} className="hover:bg-slate-900/20 transition-all">
                 <td className="p-4">
-                  <span className="font-bold text-white text-xs tracking-wide block hover:text-cyan-400 cursor-pointer" onClick={() => onOpenNgo(don.ngo_id)}>
+                  <span className="font-bold text-white text-xs block hover:text-cyan-400 cursor-pointer" onClick={() => onOpenNgo(don.ngo_id)}>
                     {don.ngo_name}
                   </span>
-                  <span className="text-[9px] text-slate-500">FCRA: {don.fcra_registration_number}</span>
+                  <span className="text-[12px] text-slate-500">FCRA: {don.fcra_registration_number}</span>
                 </td>
                 <td className="p-4 text-center text-xs text-slate-400">{fiscalYear(don.year)}</td>
                 <td className="p-4 text-right text-emerald-400 font-bold tracking-tight">{formatInr(don.amount)}</td>
                 <td className="p-4">
                   <a href={don.source_url} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[10px] text-cyan-400 hover:text-white transition-all font-semibold">
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold">
                     {don.source_name} <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                 </td>

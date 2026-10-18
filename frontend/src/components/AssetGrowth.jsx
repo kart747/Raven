@@ -20,7 +20,7 @@ export default function AssetGrowth({ onOpenParty }) {
   const { data, isLoading, isError } = useAssetGrowth({ sort, result, election, limit: 25 });
   const before = data?.previous_election || 'before';
   const s = data?.summary;
-  const btn = (on) => `px-2.5 py-1 rounded-md text-[11px] border ${on ? 'border-cyan-700 text-cyan-300 bg-cyan-950/50' : 'border-slate-800 text-slate-400 hover:text-white'}`;
+  const btn = (on) => `px-2.5 py-1 rounded-md text-[12px] border ${on ? 'border-cyan-700 text-cyan-300 bg-cyan-950/50' : 'border-slate-800 text-slate-400 hover:text-white'}`;
 
   return (
     <div className="glass-panel rounded-2xl p-6 flex flex-col gap-4 shadow-xl">
@@ -39,7 +39,7 @@ export default function AssetGrowth({ onOpenParty }) {
         {SORTS.map((o) => <button key={o.id} onClick={() => setSort(o.id)} className={btn(sort === o.id)}>{o.label}</button>)}
         <span className="w-3" />
         <select value={election} onChange={(e) => setElection(e.target.value)}
-          className="px-2.5 py-1 rounded-md text-[11px] bg-slate-900/60 border border-slate-800 text-slate-300">
+          className="px-2.5 py-1 rounded-md text-[12px] bg-slate-900/60 border border-slate-800 text-slate-300">
           {elections.map((e) => <option key={e.election} value={e.election}>{e.election} ({e.count})</option>)}
         </select>
         <span className="w-3" />
@@ -48,7 +48,7 @@ export default function AssetGrowth({ onOpenParty }) {
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               <th className="p-3 text-left">Member</th>
               <th className="p-3 text-left">Seat</th>
               <th className="p-3 text-right">{before}</th>
@@ -68,16 +68,16 @@ export default function AssetGrowth({ onOpenParty }) {
                       <td className="p-3">
                         <div className="text-slate-100 font-semibold">{r.name}</div>
                         {r.party_id ? (
-                          <button onClick={() => onOpenParty(r.party_id)} className="text-[10px] text-slate-400 hover:text-cyan-400">{r.party}</button>
-                        ) : <span className="text-[10px] text-slate-400">{r.party}</span>}
-                        {r.remarks && <div className="text-[10px] text-slate-500">{r.remarks}</div>}
+                          <button onClick={() => onOpenParty(r.party_id)} className="text-[12px] text-slate-400 hover:text-cyan-400">{r.party}</button>
+                        ) : <span className="text-[12px] text-slate-400">{r.party}</span>}
+                        {r.remarks && <div className="text-[12px] text-slate-500">{r.remarks}</div>}
                       </td>
-                      <td className="p-3 text-slate-300">{r.constituency || '—'}<div className="text-[10px] text-slate-500">{r.state}</div></td>
+                      <td className="p-3 text-slate-300">{r.constituency || '—'}<div className="text-[12px] text-slate-500">{r.state}</div></td>
                       <td className="p-3 text-right text-slate-400 tabular-nums">{formatCrore(r.assets_before, 1)}</td>
                       <td className="p-3 text-right text-slate-200 tabular-nums">{formatCrore(r.assets_now, 1)}</td>
                       <td className={`p-3 text-right tabular-nums font-bold ${r.increase >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                         {r.increase >= 0 ? '+' : '−'}{formatCrore(Math.abs(r.increase), 1)}
-                        <div className="text-[10px] font-normal text-slate-500">{r.pct != null ? `${r.pct > 0 ? '+' : ''}${r.pct}%` : ''}</div>
+                        <div className="text-[12px] font-normal text-slate-500">{r.pct != null ? `${r.pct > 0 ? '+' : ''}${r.pct}%` : ''}</div>
                       </td>
                       <td className="p-3">{r.won ? <span className="text-emerald-400">Re-elected</span> : <span className="text-slate-500">Not re-elected</span>}</td>
                       <td className="p-3">

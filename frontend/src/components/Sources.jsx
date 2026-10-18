@@ -209,7 +209,7 @@ function IntegrityBanner() {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-black uppercase tracking-widest text-cyan-400">How Raven handles data</span>
+            <span className="text-xs font-semibold text-cyan-400">How Raven handles data</span>
           </div>
           <p className="text-sm font-semibold text-white leading-snug">
             Raven compiles public records and keeps every amount exactly as the source disclosed it.
@@ -227,7 +227,7 @@ function IntegrityBanner() {
         {guarantees.map(({ icon: Icon, text }) => (
           <div key={text} className="flex items-center gap-2 bg-slate-950/40 border border-slate-800/60 rounded-xl px-3 py-2">
             <Icon className="w-3.5 h-3.5 text-cyan-500 flex-shrink-0" />
-            <span className="text-[11px] font-semibold text-slate-300 leading-tight">{text}</span>
+            <span className="text-[12px] font-semibold text-slate-300 leading-tight">{text}</span>
           </div>
         ))}
       </div>
@@ -265,8 +265,8 @@ function LiveStatsTicker({ stats, ngoStats, loading }) {
       <div className="animate-marquee whitespace-nowrap flex items-center gap-10 px-4 text-xs">
         {doubled.map((item, i) => (
           <span key={i} className="inline-flex items-center gap-2">
-            <span className="text-slate-500 uppercase tracking-wider text-[10px]">{item.label}</span>
-            <span className="font-black text-cyan-400">{item.value}</span>
+            <span className="text-slate-500 text-[12px]">{item.label}</span>
+            <span className="font-semibold text-cyan-400">{item.value}</span>
             <span className="text-slate-700">·</span>
           </span>
         ))}
@@ -327,12 +327,12 @@ function SourceCard({ src, liveStats }) {
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-0.5">
                 <h3 className="text-sm font-bold text-white leading-tight">{src.name}</h3>
-                <span className={`inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full border ${src.pill.color}`}>
+                <span className={`inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full border ${src.pill.color}`}>
                   <CheckCircle2 className="w-2.5 h-2.5" />
                   {src.pill.label}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">{src.subtitle}</p>
+              <p className="text-[12px] text-slate-500 font-medium">{src.subtitle}</p>
             </div>
           </div>
 
@@ -363,19 +363,19 @@ function SourceCard({ src, liveStats }) {
           <div className="flex items-start gap-2">
             <Clock className="w-3.5 h-3.5 text-slate-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-[9px] uppercase tracking-wider text-slate-600 font-bold">Refresh Cycle</p>
-              <p className="text-[11px] text-slate-300 font-semibold">{src.refresh}</p>
+              <p className="text-[12px] text-slate-600 font-bold">Refresh Cycle</p>
+              <p className="text-[12px] text-slate-300 font-semibold">{src.refresh}</p>
             </div>
           </div>
           <div className="flex items-start gap-2">
             <Cpu className="w-3.5 h-3.5 text-slate-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-[9px] uppercase tracking-wider text-slate-600 font-bold">License</p>
+              <p className="text-[12px] text-slate-600 font-bold">License</p>
               <a
                 href={src.licenseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold transition-all"
+                className="text-[12px] text-cyan-400 hover:text-cyan-300 font-semibold transition-all"
               >
                 {src.license}
               </a>
@@ -384,8 +384,8 @@ function SourceCard({ src, liveStats }) {
           <div className="flex items-start gap-2">
             <FileText className="w-3.5 h-3.5 text-slate-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-[9px] uppercase tracking-wider text-slate-600 font-bold">Data Scope</p>
-              <p className="text-[11px] text-slate-300 font-semibold">{src.dataType}</p>
+              <p className="text-[12px] text-slate-600 font-bold">Data Scope</p>
+              <p className="text-[12px] text-slate-300 font-semibold">{src.dataType}</p>
             </div>
           </div>
         </div>
@@ -394,12 +394,12 @@ function SourceCard({ src, liveStats }) {
         {src.datasetUrl && (
           <div className="mt-3 flex items-center gap-1.5">
             <Github className="w-3.5 h-3.5 text-slate-600" />
-            <span className="text-[10px] text-slate-500">Dataset: </span>
+            <span className="text-[12px] text-slate-500">Dataset: </span>
             <a
               href={src.datasetUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[10px] text-cyan-500 hover:text-cyan-400 font-semibold transition-all underline decoration-cyan-500/20"
+              className="text-[12px] text-cyan-500 hover:text-cyan-400 font-semibold transition-all underline decoration-cyan-500/20"
             >
               {src.datasetUrl.replace('https://github.com/', 'github.com/')}
             </a>
@@ -413,12 +413,12 @@ function SourceCard({ src, liveStats }) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-900/60 border border-slate-800/40">
             {liveRow.map(({ label, value }) => (
               <div key={label}>
-                <p className="text-[9px] uppercase tracking-wider text-slate-600 font-bold">{label}</p>
-                <p className="text-xs font-black text-white">{value}</p>
+                <p className="text-[12px] text-slate-600 font-bold">{label}</p>
+                <p className="text-xs font-semibold text-white">{value}</p>
               </div>
             ))}
           </div>
-          <p className="text-[9px] text-slate-600 mt-1.5 flex items-center gap-1">
+          <p className="text-[12px] text-slate-600 mt-1.5 flex items-center gap-1">
             <BarChart3 className="w-3 h-3" />
             Live figures pulled from Raven database
           </p>
@@ -430,7 +430,7 @@ function SourceCard({ src, liveStats }) {
         <div className="border-t border-slate-800/60 px-5 py-4 space-y-3 bg-slate-950/20">
           <p className="text-xs text-slate-300 leading-relaxed">{src.description}</p>
           {src.limitation && (
-            <div className="flex gap-2 items-start p-3 bg-amber-950/20 border border-amber-800/30 rounded-xl text-[11px] text-amber-300 leading-relaxed">
+            <div className="flex gap-2 items-start p-3 bg-amber-950/20 border border-amber-800/30 rounded-xl text-[12px] text-amber-300 leading-relaxed">
               <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-amber-400 mt-0.5" />
               <span>{src.limitation}</span>
             </div>
@@ -451,7 +451,7 @@ export default function Sources() {
       {/* Page Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-black text-white flex items-center gap-2.5">
+          <h1 className="text-2xl font-semibold text-white flex items-center gap-2.5">
             <Database className="w-6 h-6 text-cyan-400" />
             Data Provenance &amp; Sources Ledger
           </h1>
@@ -459,7 +459,7 @@ export default function Sources() {
             Where every dataset comes from, its licence, how it is refreshed, and how complete it currently is.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[10px] text-slate-500 border border-slate-800 rounded-lg px-3 py-2 bg-slate-900/50 flex-shrink-0">
+        <div className="flex items-center gap-2 text-[12px] text-slate-500 border border-slate-800 rounded-lg px-3 py-2 bg-slate-900/50 flex-shrink-0">
           <RefreshCw className="w-3 h-3 text-slate-600" />
           {loading ? 'Fetching live stats…' : 'DB stats live'}
         </div>
@@ -497,7 +497,7 @@ export default function Sources() {
       {/* ── Compliance block ── */}
       <div className="rounded-2xl border border-slate-800/50 bg-slate-950/30 p-5 flex gap-3 items-start">
         <ShieldCheck className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" />
-        <div className="space-y-1.5 text-[11px] text-slate-500 leading-relaxed">
+        <div className="space-y-1.5 text-[12px] text-slate-500 leading-relaxed">
           <p className="font-bold text-slate-400 text-xs">Regulatory Compliance &amp; Robot-Exclusion Policy</p>
           <p>
             Raven stores bulk-imported datasets locally to avoid repetitive hits on public government portals.
@@ -507,7 +507,7 @@ export default function Sources() {
             Historical datasets are clearly dated. Where limitations exist in the source data
             (e.g., pre-disclosure bond purchasers), they are documented explicitly in each source card above.
           </p>
-          <p className="pt-1 border-t border-slate-800/60 text-[10px]">
+          <p className="pt-1 border-t border-slate-800/60 text-[12px]">
             Raven does not editorialize, infer political conclusions, or alter raw reported figures.
             The AI brief engine is constrained by a strict system prompt to cite only figures present in the local database.
           </p>

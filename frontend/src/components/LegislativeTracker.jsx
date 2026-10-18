@@ -155,8 +155,8 @@ export default function LegislativeTracker({ onOpenMp }) {
             <div className="absolute top-0 right-0 w-24 h-24 bg-cyan-500/5 rounded-full filter blur-xl transition-all group-hover:bg-cyan-500/10"></div>
             <div>
               <span className="text-xs text-slate-400 font-medium">National Average Attendance</span>
-              <h3 className="text-2xl font-black text-white mt-1 tracking-tight">{stats.national_average_attendance.toFixed(1)}%</h3>
-              <span className="text-[10px] text-slate-500 block mt-1">Average of tracked Lok Sabha MPs</span>
+              <h3 className="text-2xl font-semibold text-white mt-1 tracking-tight">{stats.national_average_attendance.toFixed(1)}%</h3>
+              <span className="text-[12px] text-slate-500 block mt-1">Average of tracked Lok Sabha MPs</span>
             </div>
             <div className="w-10 h-10 rounded-xl bg-cyan-950/60 border border-cyan-800/20 flex items-center justify-center text-cyan-400">
               <UserCheck className="w-5 h-5" />
@@ -168,8 +168,8 @@ export default function LegislativeTracker({ onOpenMp }) {
             <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full filter blur-xl transition-all group-hover:bg-emerald-500/10"></div>
             <div>
               <span className="text-xs text-slate-400 font-medium">Debates Participated</span>
-              <h3 className="text-2xl font-black text-emerald-400 mt-1 tracking-tight">{stats.total_debates}</h3>
-              <span className="text-[10px] text-slate-500 block mt-1">Total MP debate contributions</span>
+              <h3 className="text-2xl font-semibold text-emerald-400 mt-1 tracking-tight">{stats.total_debates}</h3>
+              <span className="text-[12px] text-slate-500 block mt-1">Total MP debate contributions</span>
             </div>
             <div className="w-10 h-10 rounded-xl bg-emerald-950/60 border border-emerald-800/20 flex items-center justify-center text-emerald-400">
               <Award className="w-5 h-5" />
@@ -181,8 +181,8 @@ export default function LegislativeTracker({ onOpenMp }) {
             <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full filter blur-xl transition-all group-hover:bg-indigo-500/10"></div>
             <div>
               <span className="text-xs text-slate-400 font-medium">Questions Submitted</span>
-              <h3 className="text-2xl font-black text-indigo-400 mt-1 tracking-tight">{stats.total_questions}</h3>
-              <span className="text-[10px] text-slate-500 block mt-1">Star and unstarred queries</span>
+              <h3 className="text-2xl font-semibold text-indigo-400 mt-1 tracking-tight">{stats.total_questions}</h3>
+              <span className="text-[12px] text-slate-500 block mt-1">Star and unstarred queries</span>
             </div>
             <div className="w-10 h-10 rounded-xl bg-indigo-950/60 border border-indigo-800/20 flex items-center justify-center text-indigo-400">
               <HelpCircle className="w-5 h-5" />
@@ -194,8 +194,8 @@ export default function LegislativeTracker({ onOpenMp }) {
             <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 rounded-full filter blur-xl transition-all group-hover:bg-purple-500/10"></div>
             <div>
               <span className="text-xs text-slate-400 font-medium">Private Member Bills</span>
-              <h3 className="text-2xl font-black text-purple-400 mt-1 tracking-tight">{stats.total_bills}</h3>
-              <span className="text-[10px] text-slate-500 block mt-1">Legislation bills introduced</span>
+              <h3 className="text-2xl font-semibold text-purple-400 mt-1 tracking-tight">{stats.total_bills}</h3>
+              <span className="text-[12px] text-slate-500 block mt-1">Legislation bills introduced</span>
             </div>
             <div className="w-10 h-10 rounded-xl bg-purple-950/60 border border-purple-800/20 flex items-center justify-center text-purple-400">
               <FileText className="w-5 h-5" />
@@ -210,12 +210,12 @@ export default function LegislativeTracker({ onOpenMp }) {
           {/* Low Attendance Outliers */}
           <div className="glass-panel rounded-2xl p-5 shadow-lg flex flex-col gap-4">
             <div>
-              <span className="text-[10px] text-red-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[12px] text-red-400 font-bold flex items-center gap-1">
                 <ShieldAlert className="w-3.5 h-3.5" />
                 Attention Log
               </span>
               <h3 className="text-sm font-bold text-white mt-0.5">Low Attendance Outliers</h3>
-              <p className="text-[10px] text-slate-400 mt-0.5">Tracked MPs with attendance levels strictly below 50%</p>
+              <p className="text-[12px] text-slate-400 mt-0.5">Tracked MPs with attendance levels strictly below 50%</p>
             </div>
 
             <div className="divide-y divide-slate-900 overflow-y-auto h-[260px] pr-1 flex flex-col">
@@ -226,9 +226,9 @@ export default function LegislativeTracker({ onOpenMp }) {
                   <div key={mp.id} className="py-3 flex items-center justify-between gap-2 text-xs">
                     <div className="space-y-0.5">
                       <button onClick={() => onOpenMp?.(mp.id)} className="text-white font-bold block hover:text-cyan-400 text-left">{mp.mp_name}</button>
-                      <span className="text-[9px] text-slate-500 block">{mp.constituency} ({mp.party_name}) | {mp.state_represented}</span>
+                      <span className="text-[12px] text-slate-500 block">{mp.constituency} ({mp.party_name}) | {mp.state_represented}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-950/60 border border-red-800/40 text-red-400">
+                    <span className="px-2 py-0.5 rounded text-[12px] font-bold bg-red-950/60 border border-red-800/40 text-red-400">
                       {mp.attendance_pct}%
                     </span>
                   </div>
@@ -240,12 +240,12 @@ export default function LegislativeTracker({ onOpenMp }) {
           {/* Top Debaters */}
           <div className="glass-panel rounded-2xl p-5 shadow-lg flex flex-col gap-4">
             <div>
-              <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[12px] text-cyan-400 font-bold flex items-center gap-1">
                 <Award className="w-3.5 h-3.5" />
                 Participation Outliers
               </span>
               <h3 className="text-sm font-bold text-white mt-0.5">Top Debaters</h3>
-              <p className="text-[10px] text-slate-400 mt-0.5">Top 5 MPs sorted by participation count in parliament debates</p>
+              <p className="text-[12px] text-slate-400 mt-0.5">Top 5 MPs sorted by participation count in parliament debates</p>
             </div>
 
             <div className="divide-y divide-slate-900 overflow-y-auto h-[260px] pr-1 flex flex-col">
@@ -256,11 +256,11 @@ export default function LegislativeTracker({ onOpenMp }) {
                   <div key={mp.id} className="py-3 flex items-center justify-between gap-2 text-xs">
                     <div className="space-y-0.5">
                       <button onClick={() => onOpenMp?.(mp.id)} className="text-white font-bold block hover:text-cyan-400 text-left">{mp.mp_name}</button>
-                      <span className="text-[9px] text-slate-500 block">{mp.constituency} ({mp.party_name}) | {mp.state_represented}</span>
+                      <span className="text-[12px] text-slate-500 block">{mp.constituency} ({mp.party_name}) | {mp.state_represented}</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-cyan-400 font-black block">{mp.debates_count} debates</span>
-                      <span className="text-[9px] text-slate-500">Attendance: {mp.attendance_pct}%</span>
+                      <span className="text-cyan-400 font-semibold block">{mp.debates_count} debates</span>
+                      <span className="text-[12px] text-slate-500">Attendance: {mp.attendance_pct}%</span>
                     </div>
                   </div>
                 ))
@@ -271,12 +271,12 @@ export default function LegislativeTracker({ onOpenMp }) {
           {/* Top Interrogators */}
           <div className="glass-panel rounded-2xl p-5 shadow-lg flex flex-col gap-4">
             <div>
-              <span className="text-[10px] text-indigo-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[12px] text-indigo-400 font-bold flex items-center gap-1">
                 <HelpCircle className="w-3.5 h-3.5" />
                 Inquiry Outliers
               </span>
               <h3 className="text-sm font-bold text-white mt-0.5">Top Interrogators</h3>
-              <p className="text-[10px] text-slate-400 mt-0.5">Top 5 MPs sorted by count of official questions submitted</p>
+              <p className="text-[12px] text-slate-400 mt-0.5">Top 5 MPs sorted by count of official questions submitted</p>
             </div>
 
             <div className="divide-y divide-slate-900 overflow-y-auto h-[260px] pr-1 flex flex-col">
@@ -287,11 +287,11 @@ export default function LegislativeTracker({ onOpenMp }) {
                   <div key={mp.id} className="py-3 flex items-center justify-between gap-2 text-xs">
                     <div className="space-y-0.5">
                       <button onClick={() => onOpenMp?.(mp.id)} className="text-white font-bold block hover:text-cyan-400 text-left">{mp.mp_name}</button>
-                      <span className="text-[9px] text-slate-500 block">{mp.constituency} ({mp.party_name}) | {mp.state_represented}</span>
+                      <span className="text-[12px] text-slate-500 block">{mp.constituency} ({mp.party_name}) | {mp.state_represented}</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-indigo-400 font-black block">{mp.questions_count} Qs</span>
-                      <span className="text-[9px] text-slate-500">Attendance: {mp.attendance_pct}%</span>
+                      <span className="text-indigo-400 font-semibold block">{mp.questions_count} Qs</span>
+                      <span className="text-[12px] text-slate-500">Attendance: {mp.attendance_pct}%</span>
                     </div>
                   </div>
                 ))
@@ -386,7 +386,7 @@ export default function LegislativeTracker({ onOpenMp }) {
         <div className="overflow-x-auto border border-slate-900 rounded-xl">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold tracking-wider text-slate-400">
+              <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
                 <th className="p-4">MP Name & Constituency</th>
                 <th className="p-4">State</th>
                 <th className="p-4">
@@ -438,15 +438,15 @@ export default function LegislativeTracker({ onOpenMp }) {
                   return (
                     <tr key={mp.id} className="hover:bg-slate-900/20 transition-all">
                       <td className="p-4">
-                        <button onClick={() => onOpenMp?.(mp.id)} className="font-bold text-white text-xs tracking-wide block hover:text-cyan-400 text-left">{mp.mp_name}</button>
-                        <span className="text-[10px] text-slate-500">Constituency: {mp.constituency} | Party: {mp.party_name}</span>
+                        <button onClick={() => onOpenMp?.(mp.id)} className="font-bold text-white text-xs block hover:text-cyan-400 text-left">{mp.mp_name}</button>
+                        <span className="text-[12px] text-slate-500">Constituency: {mp.constituency} | Party: {mp.party_name}</span>
                       </td>
                       <td className="p-4">
                         <span className="text-xs text-slate-300 font-medium">{mp.state_represented}</span>
                       </td>
                       <td className="p-4">
                         <div className="flex flex-col gap-1 w-44">
-                          <div className="flex items-center justify-between text-[10px]">
+                          <div className="flex items-center justify-between text-[12px]">
                             <span className={`font-bold ${status === 'low' ? 'text-red-400' : status === 'high' ? 'text-emerald-400' : 'text-slate-300'}`}>
                               {mp.attendance_pct.toFixed(0)}%
                             </span>
@@ -484,7 +484,7 @@ export default function LegislativeTracker({ onOpenMp }) {
                           href={mp.official_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-850 hover:border-slate-800 text-[10px] text-cyan-400 hover:text-white transition-all font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-850 hover:border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold"
                         >
                           <span>Vonter / India Representatives Activity</span>
                           <ExternalLink className="w-2.5 h-2.5" />

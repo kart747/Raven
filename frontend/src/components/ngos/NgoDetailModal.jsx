@@ -9,7 +9,7 @@ export default function NgoDetailModal({ ngoId, onClose }) {
   if (ngoId == null) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80" onClick={onClose}>
       <div className="glass-panel w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col border-cyan-500/20" onClick={(e) => e.stopPropagation()}>
         {isLoading ? (
           <div className="p-12"><Spinner label="Loading NGO..." /></div>
@@ -19,11 +19,11 @@ export default function NgoDetailModal({ ngoId, onClose }) {
           <>
             <div className="p-6 border-b border-slate-900 flex justify-between items-start gap-4">
               <div>
-                <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold border mb-1.5 ${STATUS_COLORS[ngo.registration_status]}`}>
+                <span className={`inline-flex px-2 py-0.5 rounded-full text-[12px] font-bold border mb-1.5 ${STATUS_COLORS[ngo.registration_status]}`}>
                   {statusLabel(ngo.registration_status)}
                 </span>
                 <h3 className="text-base font-bold text-white">{ngo.name}</h3>
-                <p className="text-[10px] text-slate-400 mt-0.5">
+                <p className="text-[12px] text-slate-400 mt-0.5">
                   FCRA: {ngo.fcra_registration_number} | State: {ngo.state} | Sector (inferred): {ngo.sector}
                   {ngo.data_as_of && ` | ${ngo.data_as_of}`}
                 </p>
@@ -33,7 +33,7 @@ export default function NgoDetailModal({ ngoId, onClose }) {
               </button>
             </div>
             <div className="p-6 flex flex-col gap-2 overflow-y-auto max-h-[350px]">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Annual returns</h4>
+              <h4 className="text-xs font-bold text-slate-400 mb-2">Annual returns</h4>
               {[...ngo.donations].sort((a, b) => a.year - b.year).map((don) => (
                 <div key={don.id} className="p-3 bg-slate-950/60 border border-slate-900 rounded-xl flex items-center justify-between text-xs">
                   <span className="text-slate-300 flex items-center gap-1.5"><Calendar className="w-3 h-3" /> {fiscalYear(don.year)}</span>

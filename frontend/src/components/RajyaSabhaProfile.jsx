@@ -10,7 +10,7 @@ export default function RajyaSabhaProfile({ memberId, onClose, onOpenParty }) {
   const { data: m, isLoading, isError } = useRajyaSabhaMember(memberId);
   if (memberId == null) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80" onClick={onClose}>
       <div className="glass-panel w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border-cyan-500/20" onClick={(e) => e.stopPropagation()}>
         {isLoading ? <div className="p-16"><Spinner label="Loading member..." /></div> : isError || !m ? (
           <div className="p-16 text-center text-xs text-red-400">Could not load this member.</div>
@@ -18,7 +18,7 @@ export default function RajyaSabhaProfile({ memberId, onClose, onOpenParty }) {
           <>
             <div className="p-6 border-b border-slate-900 flex justify-between items-start gap-4">
               <div>
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">
+                <span className="text-[12px] text-cyan-400 font-bold">
                   Member of Parliament · Rajya Sabha{m.is_minister ? ' · Minister' : ''}
                 </span>
                 <h3 className="text-lg font-bold text-white">{m.name}</h3>
@@ -35,20 +35,20 @@ export default function RajyaSabhaProfile({ memberId, onClose, onOpenParty }) {
             <div className="p-6 flex flex-col gap-6">
               <div className="grid grid-cols-3 gap-3 text-xs">
                 <div className="bg-slate-950/50 border border-slate-900 rounded-xl p-3">
-                  <div className="text-[10px] text-slate-500 uppercase font-bold">Current term</div>
-                  <div className="text-base font-black text-white">{year(m.term_start)}–{year(m.term_end)}</div>
+                  <div className="text-[12px] text-slate-500 font-bold">Current term</div>
+                  <div className="text-base font-semibold text-white">{year(m.term_start)}–{year(m.term_end)}</div>
                 </div>
                 <div className="bg-slate-950/50 border border-slate-900 rounded-xl p-3">
-                  <div className="text-[10px] text-slate-500 uppercase font-bold">Terms in Rajya Sabha</div>
-                  <div className="text-base font-black text-white">{m.terms_served ?? '—'}</div>
+                  <div className="text-[12px] text-slate-500 font-bold">Terms in Rajya Sabha</div>
+                  <div className="text-base font-semibold text-white">{m.terms_served ?? '—'}</div>
                 </div>
                 <div className="bg-slate-950/50 border border-slate-900 rounded-xl p-3">
-                  <div className="text-[10px] text-slate-500 uppercase font-bold">Term ends</div>
-                  <div className="text-base font-black text-white">{m.term_end || '—'}</div>
+                  <div className="text-[12px] text-slate-500 font-bold">Term ends</div>
+                  <div className="text-base font-semibold text-white">{m.term_end || '—'}</div>
                 </div>
               </div>
               <InTheNews kind="rs" refId={m.id} />
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[12px] text-slate-500">
                 Source: <a href={m.source_url} target="_blank" rel="noopener noreferrer" className="text-cyan-500 hover:text-cyan-300 inline-flex items-center gap-0.5">
                   sansad.in Rajya Sabha members <ExternalLink className="w-3 h-3" /></a>. Assets and declared cases are not
                 shown: Raven's affidavit data covers Lok Sabha and assembly candidates, not Rajya Sabha members.

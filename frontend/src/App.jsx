@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { AlertCircle, Award, BarChart3, Database, Flag, Globe, Landmark, Radio, Search, Sparkles, UserCheck } from 'lucide-react';
+import { Moon, Search, Sun, WifiOff } from 'lucide-react';
 import DashboardStats from './components/DashboardStats';
 import IndiaMap from './components/IndiaMap';
 import useHashParams from './lib/useHashParams';
@@ -8,7 +8,9 @@ import LiveTicker from './components/dashboard/LiveTicker';
 import BondFlows from './components/dashboard/BondFlows';
 import KeyFacts from './components/dashboard/KeyFacts';
 import StateDossier from './components/dashboard/StateDossier';
-import { useCandidateStateSummary, useDashboardStats, useNgoStateTotals, useParties } from './lib/queries';
+import { useApiStatus, useCandidateStateSummary, useDashboardStats, useNgoStateTotals, useParties } from './lib/queries';
+import { useTheme } from './lib/theme';
+import { API_BASE } from './api';
 
 // Tabs and profile windows load on demand to keep the first page light
 const DonationsTable = lazy(() => import('./components/DonationsTable'));
@@ -40,24 +42,25 @@ const EMBEDS = {
   live: (p) => <Suspense fallback={null}><LivePanel compact onOpenEntity={p.onOpenEntity} /></Suspense>,
 };
 
-const TABS = [
-  { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-  { id: 'live', label: 'Live', icon: Radio },
-  { id: 'parties', label: 'Parties', icon: Flag },
-  { id: 'donations', label: 'Electoral Bonds', icon: Landmark },
-  { id: 'candidates', label: 'Candidates', icon: Award },
-  { id: 'ngos', label: 'NGO Funding', icon: Globe },
-  { id: 'legislative', label: 'Parliament', icon: UserCheck },
-  { id: 'brief', label: 'AI Brief', icon: Sparkles },
-  { id: 'sources', label: 'Sources', icon: Database },
-];
+const TABS = ['dashboard', 'live', 'parties', 'donations', 'candidates', 'ngos', 'legislative', 'brief', 'sources'];
+
+/** Placeholder while a tab's code loads */
+function TabFallback() {
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true">
+      <div className="skeleton h-7 w-64 rounded" />
+      <div className="skeleton h-4 w-full max-w-xl rounded" />
+      <div className="skeleton h-80 w-full rounded-2xl" />
+    </div>
+  );
+}
 
 export default function App() {
   // View state lives in the URL hash so any view can be bookmarked or shared
   const [hash, setHash] = useHashParams();
   const lang = LANGS.some((l) => l.id === hash.lang) ? hash.lang : 'en';
   const t = (key) => translate(lang, key);
-  const activeTab = TABS.some((t) => t.id === hash.tab) ? hash.tab : 'dashboard';
+  const activeTab = TABS.includes(hash.tab) ? hash.tab : 'dashboard';
   const selectedState = hash.state || null;
   const donorId = hash.donor ? Number(hash.donor) : null;
   const ngoId = hash.ngo ? Number(hash.ngo) : null;
@@ -84,6 +87,8 @@ export default function App() {
   };
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [theme, toggleTheme] = useTheme();
+  const apiStatus = useApiStatus();
   const embed = hash.embed;
   useEffect(() => {
     const onKey = (e) => {
@@ -95,7 +100,7 @@ export default function App() {
   }, []);
 
   const { data: parties = [] } = useParties();
-  const { data: stats, isLoading: statsLoading } = useDashboardStats();
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useDashboardStats();
   const { data: stateStats = {} } = useCandidateStateSummary();
   const { data: mlaStats = {} } = useCandidateStateSummary('Vidhan Sabha');
   const { data: ngoTotals = {} } = useNgoStateTotals();
@@ -106,14 +111,14 @@ export default function App() {
       Object.entries(patch).filter(([, v]) => v != null)).toString()}`, '_blank', 'noopener');
     return (
       <LangContext.Provider value={lang}>
-        <div className="min-h-screen bg-slate-950 text-slate-100 p-3 flex flex-col gap-2">
+        <div className="min-h-screen bg-page text-ink-2 p-3 flex flex-col gap-2">
           {EMBEDS[embed]({
             onOpenDonor: (donor) => open({ donor }), onOpenParty: (party) => open({ party }), onOpenMp: (mp) => open({ mp }),
             onOpenEntity: ({ kind, ref }) => open(kind === 'state' ? { state: ref } : { [{ mp: 'mp', party: 'party', purchaser: 'donor' }[kind]]: ref }),
             onNavigate: (link) => open(link), onSelectState: (state) => open({ state }),
             lsSummary: stateStats, vsSummary: mlaStats, ngoTotals,
           })}
-          <a href={window.location.pathname} target="_blank" rel="noopener noreferrer" className="text-[10px] text-slate-500 hover:text-slate-300">
+          <a href={window.location.pathname} target="_blank" rel="noopener noreferrer" className="text-[12px] text-muted hover:text-ink">
             Source: Raven, open public-records data on Indian politics · {window.location.host}
           </a>
         </div>
@@ -123,72 +128,85 @@ export default function App() {
 
   return (
     <LangContext.Provider value={lang}>
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      <header className="sticky top-0 z-50 bg-slate-950/85 backdrop-blur-md border-b border-slate-900 shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-3 flex-shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-500 to-indigo-500 flex items-center justify-center font-black text-black select-none">
-              R
-            </div>
-            <div>
-              <span className="text-sm font-black tracking-wider text-white uppercase block leading-tight">Raven</span>
-              <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest leading-none">{t('app.tagline')}</span>
-            </div>
-          </div>
-
-          {/* Below lg the tabs get their own scrollable row under the logo and controls */}
-          <nav className="order-last lg:order-none w-full lg:w-auto lg:flex-1 flex items-center gap-0.5 overflow-x-auto -mx-1 px-1 pb-1 lg:pb-0">
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setHash({ tab: id === 'dashboard' ? null : id, state: id === 'dashboard' ? null : selectedState })}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                  activeTab === id
-                    ? 'bg-slate-900 border border-slate-800 text-cyan-400 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-900/30'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 hidden 2xl:block" />
-                {t(`nav.${id}`) || label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-2 flex-shrink-0">
-          <button onClick={() => setSearchOpen(true)} title="Search everything (press /)"
-            className="flex-shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-800 text-xs text-slate-400 hover:text-white hover:border-slate-700">
-            <Search className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{t('app.search')}</span> <kbd className="hidden sm:inline text-[10px] text-slate-600">/</kbd>
+    <div className="min-h-screen flex flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:bg-surface focus:px-3 focus:py-2 focus:rounded">
+        Skip to content
+      </a>
+      <header className="bg-page">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-3 flex items-center gap-4">
+          <button onClick={() => setHash({ tab: null, state: null })} className="flex items-baseline gap-3 min-w-0 text-left" aria-label="Raven, overview">
+            <span className="font-serif text-[26px] leading-none font-bold text-ink tracking-tight">Raven</span>
+            <span className="hidden md:block text-[13px] text-muted truncate">{t('app.tagline')}</span>
           </button>
-          <div className="flex-shrink-0 flex rounded-lg border border-slate-800 overflow-hidden text-[11px]">
-            {LANGS.map((l) => (
-              <button key={l.id} onClick={() => setHash({ lang: l.id === 'en' ? null : l.id })}
-                className={`px-2 py-1.5 ${lang === l.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`}>
-                {l.label}
-              </button>
-            ))}
-          </div>
+          <div className="ml-auto flex items-center gap-2 flex-shrink-0">
+            <button onClick={() => setSearchOpen(true)} title="Search everything (press /)"
+              className="flex items-center gap-2 h-8 px-3 rounded-lg border border-rule bg-surface text-[13px] text-muted hover:text-ink hover:border-rule-strong sm:w-56">
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('app.search')}</span>
+              <kbd className="hidden sm:inline ml-auto text-[11px] text-faint border border-rule rounded px-1">/</kbd>
+            </button>
+            <div className="flex h-8 rounded-lg border border-rule bg-surface overflow-hidden text-[12px]" role="group" aria-label="Language">
+              {LANGS.map((l) => (
+                <button key={l.id} onClick={() => setHash({ lang: l.id === 'en' ? null : l.id })} aria-pressed={lang === l.id}
+                  className={`px-2.5 ${lang === l.id ? 'bg-ink text-page font-semibold' : 'text-muted hover:text-ink'}`}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            <button onClick={toggleTheme} title={t('theme.toggle')} aria-label={t('theme.toggle')}
+              className="h-8 w-8 flex items-center justify-center rounded-lg border border-rule bg-surface text-muted hover:text-ink">
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
-        <div className="mb-6 border border-slate-800 bg-slate-950 rounded-xl p-3.5 flex items-start gap-3">
-          <AlertCircle className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
-          <div className="text-[11px] text-slate-400 leading-normal">
-            <strong className="text-slate-200">{t('notice.title')}</strong> {t('notice.body')}
+      <nav className="sticky top-0 z-50 bg-page/95 border-y border-rule" aria-label="Sections">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto">
+          {TABS.map((id) => (
+            <button
+              key={id}
+              onClick={() => setHash({ tab: id === 'dashboard' ? null : id, state: id === 'dashboard' ? null : selectedState })}
+              aria-current={activeTab === id ? 'page' : undefined}
+              className={`relative px-2.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors ${
+                activeTab === id ? 'text-ink font-semibold' : 'text-muted hover:text-ink'}`}
+            >
+              {t(`nav.${id}`)}
+              {activeTab === id && <span className="absolute left-2.5 right-2.5 -bottom-px h-[3px] bg-ink" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {apiStatus.isError && (
+        <div role="alert" className="bg-warn-soft border-b border-warn/30 text-warn">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 text-[13px]">
+            <WifiOff className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+            <span>{t('api.down')} <span className="text-faint">({API_BASE})</span></span>
           </div>
         </div>
+      )}
 
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {activeTab === 'dashboard' && (
-          <div className="flex flex-col gap-6">
-            <KeyFacts onNavigate={(link) => setHash(link)} />
-            <DashboardStats stats={stats} loading={statsLoading} onOpenDonor={setDonorId} onOpenParty={setPartyId} />
+          <div className="flex flex-col gap-8">
+            <div>
+              <h1 className="font-serif text-[28px] sm:text-[36px] leading-tight font-semibold text-ink max-w-4xl">
+                Follow the money in Indian politics.
+              </h1>
+              <p className="mt-2 text-[14px] text-muted max-w-3xl">
+                <strong className="font-semibold text-ink-2">{t('notice.title')}</strong> {t('notice.body')}{' '}
+                <button onClick={() => setActiveTab('sources')} className="link">Sources and data quality</button>
+              </p>
+            </div>
+            <DashboardStats stats={stats} loading={statsLoading} error={statsError} onRetry={refetchStats} onOpenDonor={setDonorId} onOpenParty={setPartyId}
+              facts={<KeyFacts onNavigate={(link) => setHash(link)} />} />
             <BondFlows onOpenDonor={setDonorId} onOpenParty={setPartyId} />
             <LiveTicker onOpenLive={() => setActiveTab('live')} />
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-7">
                 {hash.map === 'seats' ? (
-                  <Suspense fallback={<div className="glass-panel rounded-2xl min-h-[480px]" />}>
+                  <Suspense fallback={<div className="panel rounded-2xl min-h-[480px]" />}>
                     <SeatMap onOpenMp={setMpId} onShowStates={() => setHash({ map: null })} />
                   </Suspense>
                 ) : (
@@ -204,7 +222,7 @@ export default function App() {
           </div>
         )}
 
-        <Suspense fallback={<div className="py-16 text-center text-xs text-slate-500">Loading…</div>}>
+        <Suspense fallback={<TabFallback />}>
         {activeTab === 'live' && <LivePanel onOpenEntity={openEntity} />}
         {activeTab === 'parties' && <PartyScoreboard onOpenParty={setPartyId} />}
         {activeTab === 'donations' && <DonationsTable parties={parties} onOpenDonor={setDonorId} />}
@@ -251,13 +269,19 @@ export default function App() {
       )}
       </Suspense>
 
-      <footer className="bg-slate-950 border-t border-slate-900 mt-12 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4">
-          <p>
-            Raven · {t('footer.data')} ·{' '}
-            <a href="https://github.com/kart747/Raven" target="_blank" rel="noopener noreferrer" className="hover:text-slate-300">{t('footer.code')}</a> ·{' '}
-            <a href="https://github.com/kart747/Raven/issues/new?template=data-correction.yml" target="_blank" rel="noopener noreferrer" className="text-amber-400/80 hover:text-amber-300">{t('footer.report')}</a>
-          </p>
+      <footer className="border-t border-rule mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid gap-4 md:grid-cols-[1fr_auto] text-[13px] text-muted">
+          <div className="max-w-2xl">
+            <p className="font-serif text-lg font-bold text-ink">Raven</p>
+            <p className="mt-1">{t('footer.about')}</p>
+            <p className="mt-2 text-[12px] text-faint">{t('footer.data')}</p>
+          </div>
+          <ul className="flex flex-wrap md:flex-col gap-x-4 gap-y-1.5 md:text-right">
+            <li><a href="https://github.com/kart747/Raven/issues/new?template=data-correction.yml" target="_blank" rel="noopener noreferrer" className="text-ink font-semibold hover:underline">{t('footer.report')}</a></li>
+            <li><a href="https://github.com/kart747/Raven" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.code')}</a></li>
+            <li><a href="https://github.com/kart747/Raven/releases" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.releases')}</a></li>
+            <li><a href={`${API_BASE}/docs`} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.api')}</a></li>
+          </ul>
         </div>
       </footer>
     </div>

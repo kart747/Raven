@@ -61,7 +61,7 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[10vh] bg-slate-950/80 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[10vh] bg-slate-950/80" onClick={onClose}>
       <div className="glass-panel w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-800 overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 px-4 border-b border-slate-900">
           <Search className="w-4 h-4 text-slate-500" />
@@ -80,7 +80,7 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
             <p className="p-6 text-center text-xs text-slate-500">No matches for "{debounced}".</p>
           ) : data && GROUPS.map(({ key, label, icon: Icon }) => data[key]?.total ? (
             <div key={key} className="mb-2">
-              <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex justify-between">
+              <div className="px-3 py-1.5 text-[12px] font-bold text-slate-500 flex justify-between">
                 <span className="flex items-center gap-1.5"><Icon className="w-3 h-3" /> {label}</span>
                 <span>{data[key].total.toLocaleString('en-IN')}</span>
               </div>
@@ -90,7 +90,7 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
                   <>
                     <div className="min-w-0">
                       <div className="text-sm text-slate-100 truncate">{d.title}</div>
-                      {d.sub && <div className="text-[11px] text-slate-500 truncate">{d.sub}</div>}
+                      {d.sub && <div className="text-[12px] text-slate-500 truncate">{d.sub}</div>}
                     </div>
                     {d.href && <ExternalLink className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />}
                   </>

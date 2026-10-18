@@ -20,7 +20,7 @@ export default function DataQualityPanel() {
         <h2 className="text-sm font-bold text-white flex items-center gap-2">
           <Activity className="w-4 h-4 text-cyan-400" /> Data quality &amp; coverage
         </h2>
-        <p className="text-[10px] text-slate-400">Computed live from the database. Gaps are shown, not filled.</p>
+        <p className="text-[12px] text-slate-400">Computed live from the database. Gaps are shown, not filled.</p>
       </div>
       {isLoading ? <Spinner label="Checking datasets..." /> : isError ? (
         <div className="text-xs text-red-400">Could not load data-quality report.</div>
@@ -30,12 +30,12 @@ export default function DataQualityPanel() {
             <div key={d.id} className={`rounded-xl border p-4 bg-slate-950/50 ${d.rows ? 'border-slate-800' : 'border-amber-800/50'}`}>
               <div className="flex justify-between items-baseline gap-2">
                 <h3 className="text-xs font-bold text-white">{d.label}</h3>
-                <span className={`text-xs font-black ${d.rows ? 'text-cyan-400' : 'text-amber-400'}`}>
+                <span className={`text-xs font-semibold ${d.rows ? 'text-cyan-400' : 'text-amber-400'}`}>
                   {d.rows ? d.rows.toLocaleString('en-IN') : 'not loaded'}
                 </span>
               </div>
-              <div className="text-[10px] text-slate-500 mb-2">Last loaded: {when(d.last_loaded)}</div>
-              <dl className="flex flex-col gap-1 text-[11px]">
+              <div className="text-[12px] text-slate-500 mb-2">Last loaded: {when(d.last_loaded)}</div>
+              <dl className="flex flex-col gap-1 text-[12px]">
                 {d.metrics.map((m) => (
                   <div key={m.label} className="flex justify-between gap-3">
                     <dt className="text-slate-400">{m.label}</dt>

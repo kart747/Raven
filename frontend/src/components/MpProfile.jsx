@@ -7,8 +7,8 @@ import InTheNews from './live/InTheNews';
 function Stat({ label, value }) {
   return (
     <div className="bg-slate-950/50 border border-slate-900 rounded-xl p-3">
-      <div className="text-[10px] text-slate-500 uppercase font-bold">{label}</div>
-      <div className="text-lg font-black text-white">{value}</div>
+      <div className="text-[12px] text-slate-500 font-bold">{label}</div>
+      <div className="text-lg font-semibold text-white">{value}</div>
     </div>
   );
 }
@@ -19,7 +19,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
   if (mpId == null) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80" onClick={onClose}>
       <div className="glass-panel w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border-cyan-500/20" onClick={(e) => e.stopPropagation()}>
         {isLoading ? <div className="p-16"><Spinner label="Loading MP..." /></div> : isError || !m ? (
           <div className="p-16 text-center text-xs text-red-400">Could not load this MP.</div>
@@ -27,7 +27,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
           <>
             <div className="p-6 border-b border-slate-900 flex justify-between items-start gap-4">
               <div>
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">Member of Parliament · 18th Lok Sabha</span>
+                <span className="text-[12px] text-cyan-400 font-bold">Member of Parliament · 18th Lok Sabha</span>
                 <h3 className="text-lg font-bold text-white">{m.name}</h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {m.constituency}, {m.state} ·{' '}
@@ -49,7 +49,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">2024 affidavit</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">2024 affidavit</h4>
                   {m.affidavit ? (
                     <div className="text-xs space-y-1.5">
                       <div className="flex justify-between"><span className="text-slate-400">Declared assets</span><span className="text-emerald-400 font-bold">{formatCrore(m.affidavit.assets)}</span></div>
@@ -74,7 +74,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
                   ) : <p className="text-xs text-slate-500">No matching 2024 affidavit found for this seat.</p>}
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Questions by ministry ({m.questions_total.toLocaleString('en-IN')} across linked terms)</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Questions by ministry ({m.questions_total.toLocaleString('en-IN')} across linked terms)</h4>
                   {m.questions_by_ministry.length ? (
                     <ul className="text-xs space-y-1">
                       {m.questions_by_ministry.map((x) => (
@@ -92,10 +92,10 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
 
               {m.career?.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Record by Lok Sabha</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Record by Lok Sabha</h4>
                   <div className="overflow-x-auto border border-slate-900 rounded-xl">
                     <table className="w-full text-xs">
-                      <thead><tr className="text-[10px] text-slate-500 border-b border-slate-900">
+                      <thead><tr className="text-[12px] text-slate-500 border-b border-slate-900">
                         <th className="p-2 text-left">Term</th><th className="p-2 text-left">Seat · Party</th>
                         <th className="p-2 text-right">Attendance</th><th className="p-2 text-right">Debates</th>
                         <th className="p-2 text-right">Questions</th><th className="p-2 text-right">Bills</th>
@@ -119,7 +119,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
 
               {m.recent_questions.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Recent questions</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Recent questions</h4>
                   <div className="flex flex-col gap-1 max-h-64 overflow-y-auto pr-1">
                     {m.recent_questions.map((q) => (
                       <a key={q.id} href={q.official_url} target="_blank" rel="noopener noreferrer"
@@ -134,7 +134,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
 
               {m.bills.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Private member bills</h4>
+                  <h4 className="text-xs font-bold text-slate-400 mb-2">Private member bills</h4>
                   {m.bills.map((b) => (
                     <a key={b.official_url + b.title} href={b.official_url} target="_blank" rel="noopener noreferrer"
                       className="flex justify-between gap-3 text-xs p-1.5 rounded hover:bg-slate-900">
@@ -144,7 +144,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
                 </div>
               )}
 
-              <ul className="text-[10px] text-slate-500 list-disc pl-4 space-y-0.5">
+              <ul className="text-[12px] text-slate-500 list-disc pl-4 space-y-0.5">
                 {m.notes.map((n) => <li key={n}>{n}</li>)}
                 <li><a href={m.activity.source_url} className="hover:text-slate-300" target="_blank" rel="noopener noreferrer">Activity source</a></li>
               </ul>

@@ -193,3 +193,19 @@ export const useLiveStates = (hours = 24) =>
 
 export const useLiveSources = () =>
   useQuery({ queryKey: ['live-sources'], queryFn: () => apiGet('/api/v1/live/sources'), refetchInterval: 2 * 60 * 1000 });
+
+/** Whether the API answers. While it doesn't, checks again every 10 s and reloads failed queries once it is back. */
+export function useApiStatus() {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ['api-status'],
+    queryFn: async () => {
+      const result = await apiGet('/');
+      queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' && q.queryKey[0] !== 'api-status' });
+      return result;
+    },
+    retry: 1,
+    staleTime: Infinity,
+    refetchInterval: (query) => (query.state.status === 'error' ? 10000 : false),
+  });
+}

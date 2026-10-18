@@ -1,13 +1,25 @@
-/** ₹ in crore with fixed decimals, e.g. ₹12.40 Cr */
-export const formatCrore = (val, digits = 2) => `₹${((val || 0) / 1e7).toFixed(digits)} Cr`;
+const group = (n, digits = 0) =>
+  n.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** Indian digit grouping: 4,00,638 */
+export const num = (n) => (n == null ? '—' : group(Number(n)));
+
+/** ₹ in crore with Indian grouping, e.g. ₹12,768.45 Cr */
+export const formatCrore = (val, digits = 2) => `₹${group((val || 0) / 1e7, digits)} Cr`;
 
 /** ₹ scaled to Cr / Lakh / rupees depending on size */
 export const formatInr = (val) => {
   if (val === undefined || val === null) return '₹0';
-  if (val >= 1e7) return `₹${(val / 1e7).toFixed(2)} Cr`;
-  if (val >= 1e5) return `₹${(val / 1e5).toFixed(2)} Lakh`;
-  return `₹${val.toLocaleString('en-IN')}`;
+  if (Math.abs(val) >= 1e7) return `₹${group(val / 1e7, 2)} Cr`;
+  if (Math.abs(val) >= 1e5) return `₹${group(val / 1e5, 2)} Lakh`;
+  return `₹${group(val)}`;
 };
+
+/** Compact ₹ for chart axes: ₹6,000 Cr */
+export const axisCrore = (crores) => `₹${group(crores)} Cr`;
 
 /** FY start year -> "FY2019-20" */
 export const fiscalYear = (year) => `FY${year}-${String((year + 1) % 100).padStart(2, '0')}`;
+
+/** 47.46 -> "47%", 0.4 -> "0.4%" */
+export const pct = (v) => (v == null ? '—' : `${v >= 10 || Number.isInteger(v) ? Math.round(v) : v.toFixed(1)}%`);

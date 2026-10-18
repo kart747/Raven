@@ -1,29 +1,27 @@
 export const STATUS_COLORS = {
-  Active: 'bg-emerald-950/60 border-emerald-800/40 text-emerald-400',
-  Suspended: 'bg-amber-950/60 border-amber-800/40 text-amber-400',
-  Cancelled: 'bg-red-950/60 border-red-800/40 text-red-400',
-  Unknown: 'bg-slate-900/60 border-slate-700/40 text-slate-400',
+  Active: 'bg-pos-soft border-pos/30 text-pos',
+  Suspended: 'bg-warn-soft border-warn/30 text-warn',
+  Cancelled: 'bg-neg-soft border-neg/30 text-neg',
+  Unknown: 'bg-subtle border-rule text-muted',
 };
 
 export const statusLabel = (status) => (status === 'Unknown' ? 'Unverified' : status);
 
 export const SECTOR_COLORS = {
-  'Social Relief / Other': '#14b8a6',
-  'Education': '#f59e0b',
-  'Faith-based': '#10b981',
-  'Healthcare & Research': '#0ea5e9',
-  'Policy & Advocacy': '#6366f1',
-  'Human Rights Advocacy': '#f43f5e',
-  'Environmental Advocacy': '#a855f7',
-  'Media & Policy': '#f97316',
+  'Social Relief / Other': '#8a8478',
+  'Education': '#d08a2e',
+  'Faith-based': '#3f8f5a',
+  'Healthcare & Research': '#3b7dd8',
+  'Policy & Advocacy': '#6a5acd',
+  'Human Rights Advocacy': '#c0475d',
+  'Environmental Advocacy': '#2e9a8f',
+  'Media & Policy': '#b5642e',
 };
 
-export const FALLBACK_COLORS = ['#22d3ee', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
+export const FALLBACK_COLORS = ['#3b7dd8', '#d08a2e', '#3f8f5a', '#c0475d', '#6a5acd'];
 
 export const FISCAL_YEARS = [2016, 2017, 2018, 2019, 2020];
 
-export const INPUT =
-  'px-3.5 py-2 bg-slate-900/50 border border-slate-800 rounded-xl text-sm text-slate-200 placeholder-slate-500 ' +
-  'focus:outline-none focus:border-cyan-500/50 transition-all';
+export { INPUT } from '../ui/Panel';
 export const RESET_BTN =
-  'px-4 py-2 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition-all';
+  'px-3 py-2 rounded-lg border border-rule bg-surface text-[13px] text-muted hover:text-ink hover:border-rule-strong transition-colors';

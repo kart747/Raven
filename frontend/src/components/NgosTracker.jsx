@@ -13,7 +13,7 @@ export default function NgosTracker({ onOpenNgo }) {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-900 pb-5">
         <div>
-          <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-xl font-semibold text-white tracking-tight flex items-center gap-2">
             <Globe className="w-5 h-5 text-cyan-400" /> NGO Foreign Funding
           </h1>
           <p className="text-xs text-slate-400 mt-1">Foreign contributions declared in FCRA annual returns, by NGO and year.</p>

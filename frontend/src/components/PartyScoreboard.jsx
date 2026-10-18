@@ -51,7 +51,7 @@ export default function PartyScoreboard({ onOpenParty }) {
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               {COLUMNS.map((c) => (
                 <th key={c.key} className={`p-3 ${c.align === 'left' ? 'text-left' : 'text-right'}`}>
                   <button onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'party' }))}
@@ -71,7 +71,7 @@ export default function PartyScoreboard({ onOpenParty }) {
               <tr key={r.party_id} onClick={() => onOpenParty(r.party_id)} className="hover:bg-slate-900/40 cursor-pointer">
                 {COLUMNS.map((c) => (
                   <td key={c.key} className={`p-3 ${c.align === 'left' ? 'text-left text-slate-100 font-semibold' : 'text-right text-slate-300 tabular-nums'}`}>
-                    {c.key === 'party' ? <>{r.party}{r.party !== r.party_id && <span className="ml-1.5 text-[10px] text-slate-500">{r.party_id}</span>}</>
+                    {c.key === 'party' ? <>{r.party}{r.party !== r.party_id && <span className="ml-1.5 text-[12px] text-slate-500">{r.party_id}</span>}</>
                       : c.fmt ? c.fmt(r[c.key]) : (r[c.key] || 0).toLocaleString('en-IN')}
                   </td>
                 ))}
@@ -80,7 +80,7 @@ export default function PartyScoreboard({ onOpenParty }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[10px] text-slate-500">{rows.length} parties with at least one MP or MLA, or electoral bond receipts.</p>
+      <p className="text-[12px] text-slate-500">{rows.length} parties with at least one MP or MLA, or electoral bond receipts.</p>
     </div>
   );
 }

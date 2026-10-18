@@ -6,8 +6,8 @@ function Card({ label, value, note, icon: Icon, tone }) {
     <div className="glass-panel rounded-2xl p-5 flex items-center justify-between shadow-lg relative overflow-hidden">
       <div>
         <span className="text-xs text-slate-400 font-medium">{label}</span>
-        <h3 className={`text-2xl font-black mt-1 tracking-tight ${tone}`}>{value}</h3>
-        <span className="text-[10px] text-slate-500 block mt-1">{note}</span>
+        <h3 className={`text-2xl font-semibold mt-1 tracking-tight ${tone}`}>{value}</h3>
+        <span className="text-[12px] text-slate-500 block mt-1">{note}</span>
       </div>
       <div className="w-10 h-10 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-center text-cyan-400">
         <Icon className="w-5 h-5" />

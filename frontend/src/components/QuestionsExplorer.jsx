@@ -62,7 +62,7 @@ export default function QuestionsExplorer() {
       {stats && stats.total > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 h-56 bg-slate-950/30 rounded-xl border border-slate-900 p-3">
-            <div className="text-[10px] text-slate-400 font-bold uppercase mb-1">Most-asked ministries</div>
+            <div className="text-[12px] text-slate-400 font-bold mb-1">Most-asked ministries</div>
             <ResponsiveContainer width="100%" height="90%">
               <BarChart data={stats.by_ministry.slice(0, 10)} layout="vertical" margin={{ left: 10, right: 10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
@@ -75,7 +75,7 @@ export default function QuestionsExplorer() {
             </ResponsiveContainer>
           </div>
           <div className="bg-slate-950/30 rounded-xl border border-slate-900 p-3 text-xs">
-            <div className="text-[10px] text-slate-400 font-bold uppercase mb-2">Members who asked the most</div>
+            <div className="text-[12px] text-slate-400 font-bold mb-2">Members who asked the most</div>
             <ol className="space-y-1">
               {stats.top_askers.map((a, i) => (
                 <li key={a.representative} className="flex justify-between gap-2">
@@ -85,7 +85,7 @@ export default function QuestionsExplorer() {
                 </li>
               ))}
             </ol>
-            <p className="text-[10px] text-slate-500 mt-2">Joint questions count once for each member who asked.</p>
+            <p className="text-[12px] text-slate-500 mt-2">Joint questions count once for each member who asked.</p>
           </div>
         </div>
       )}
@@ -107,7 +107,7 @@ export default function QuestionsExplorer() {
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold tracking-wider text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               <th className="p-3">Date</th>
               <th className="p-3">Question</th>
               <th className="p-3">Ministry</th>
@@ -129,7 +129,7 @@ export default function QuestionsExplorer() {
                 <td className="p-3 text-slate-400 whitespace-nowrap">{q.date}</td>
                 <td className="p-3 text-slate-100">
                   {q.title}
-                  {q.question_type === 'Starred' && <span className="ml-2 text-[9px] text-amber-400 font-bold">STARRED</span>}
+                  {q.question_type === 'Starred' && <span className="ml-2 text-[12px] text-amber-400 font-bold">STARRED</span>}
                 </td>
                 <td className="p-3 text-slate-400">{q.ministry}</td>
                 <td className="p-3 text-slate-300">{q.representative}</td>

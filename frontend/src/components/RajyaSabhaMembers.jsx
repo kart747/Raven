@@ -19,13 +19,13 @@ export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-white flex items-center gap-2"><Landmark className="w-4 h-4 text-cyan-400" /> Rajya Sabha</h2>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[12px] text-slate-400">
             {data ? `${data.total} sitting members` : 'Sitting members'} from sansad.in. Party seats:{' '}
             {(data?.seats_by_party || []).slice(0, 6).map((p) => `${p.party} ${p.members}`).join(' · ')}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <label className="flex items-center gap-1.5 text-[12px] text-slate-400">
             <input type="checkbox" checked={ministers} onChange={(e) => setMinisters(e.target.checked)} /> Ministers only
           </label>
           <div className="relative">
@@ -40,7 +40,7 @@ export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
       ) : (
         <div className="max-h-[420px] overflow-y-auto">
           <table className="w-full text-xs">
-            <thead className="text-[10px] uppercase text-slate-500 sticky top-0 bg-slate-950">
+            <thead className="text-[12px] text-slate-500 sticky top-0 bg-slate-950">
               <tr><th className="text-left py-2">Member</th><th className="text-left">State</th><th className="text-left">Party</th><th className="text-right">Term ends</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-900">
@@ -48,7 +48,7 @@ export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
                 <tr key={m.id} className="hover:bg-slate-900/50">
                   <td className="py-1.5">
                     <button onClick={() => onOpenMember(m.id)} className="text-slate-100 hover:text-cyan-300 text-left">{m.name}</button>
-                    {m.is_minister && <span className="ml-1.5 text-[9px] px-1 rounded border border-amber-800/60 text-amber-300">Minister</span>}
+                    {m.is_minister && <span className="ml-1.5 text-[12px] px-1 rounded border border-amber-800/60 text-amber-300">Minister</span>}
                   </td>
                   <td className="text-slate-400">{m.state}</td>
                   <td className="text-slate-400">

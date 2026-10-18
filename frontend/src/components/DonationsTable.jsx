@@ -171,7 +171,7 @@ export default function DonationsTable({ parties, onOpenDonor }) {
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold tracking-wider text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               <th className="p-4">Donor Details</th>
               <th className="p-4">Recipient Party</th>
               <th className="p-4">Funding Method</th>
@@ -200,23 +200,23 @@ export default function DonationsTable({ parties, onOpenDonor }) {
                 <tr key={item.id} className="hover:bg-slate-900/20 transition-all">
                   <td className="p-4">
                     {item.donor_name === 'UNKNOWN DONOR' ? (
-                      <div className="font-bold text-slate-400 text-xs tracking-wide" title="Bought before 12 Apr 2019; the disclosure does not name the purchaser">
+                      <div className="font-bold text-slate-400 text-xs" title="Bought before 12 Apr 2019; the disclosure does not name the purchaser">
                         Purchaser not disclosed
                       </div>
                     ) : (
-                      <button onClick={() => onOpenDonor?.(item.donor_id)} className="font-bold text-white hover:text-cyan-400 text-xs tracking-wide text-left">
+                      <button onClick={() => onOpenDonor?.(item.donor_id)} className="font-bold text-white hover:text-cyan-400 text-xs text-left">
                         {item.donor_name}
                       </button>
                     )}
                     {item.donor_industry && item.donor_industry !== 'Unknown' && (
-                      <span className="inline-block mt-1 text-[10px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded border border-slate-800/40">
+                      <span className="inline-block mt-1 text-[12px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded border border-slate-800/40">
                         {item.donor_industry}
                       </span>
                     )}
                   </td>
                   <td className="p-4">
                     <div className="flex items-center gap-2">
-                      <span className="w-7 h-5 flex items-center justify-center bg-cyan-950/50 border border-cyan-800/20 text-[10px] font-bold text-cyan-400 rounded">
+                      <span className="w-7 h-5 flex items-center justify-center bg-cyan-950/50 border border-cyan-800/20 text-[12px] font-bold text-cyan-400 rounded">
                         {item.party_id}
                       </span>
                       <span className="text-slate-300 font-medium text-xs">{item.party_name}</span>
@@ -225,7 +225,7 @@ export default function DonationsTable({ parties, onOpenDonor }) {
                   <td className="p-4">
                     <div className="flex flex-col gap-0.5 text-xs text-slate-300">
                       <span className="font-medium">{item.funding_type}</span>
-                      <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                      <span className="text-[12px] text-slate-500 flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
                         {item.date || `FY ${item.year}`}
                       </span>
@@ -239,7 +239,7 @@ export default function DonationsTable({ parties, onOpenDonor }) {
                       href={item.source_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-850 hover:border-slate-800 text-[10px] text-cyan-400 hover:text-white transition-all font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-850 hover:border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold"
                     >
                       <span>{item.source_name}</span>
                       <ExternalLink className="w-2.5 h-2.5" />

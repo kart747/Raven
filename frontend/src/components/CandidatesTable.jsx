@@ -103,7 +103,7 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold tracking-wider text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               <th className="p-4">Candidate</th>
               <th className="p-4">Constituency & Election</th>
               <th className="p-4">Education</th>
@@ -127,19 +127,19 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
             ) : rows.map((c) => (
               <tr key={c.id} className="hover:bg-slate-900/20 transition-all">
                 <td className="p-4">
-                  <div className="font-bold text-white text-xs tracking-wide flex items-center gap-2">
+                  <div className="font-bold text-white text-xs flex items-center gap-2">
                     <button onClick={() => onOpenCandidate?.(c.id)} className="hover:text-cyan-400 text-left">{c.name}</button>
                     {c.is_winner && (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
+                      <span className="px-1.5 py-0.5 rounded text-[12px] font-bold bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
                         WON
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] text-slate-400">{c.party_name}</span>
+                  <span className="text-[12px] text-slate-400">{c.party_name}</span>
                 </td>
                 <td className="p-4">
                   <div className="text-xs font-semibold text-slate-300">{c.constituency}</div>
-                  <span className="text-[10px] text-slate-500">{c.state} · {c.election || c.year}</span>
+                  <span className="text-[12px] text-slate-500">{c.state} · {c.election || c.year}</span>
                 </td>
                 <td className="p-4 text-xs text-slate-300">{c.education}</td>
                 <td className="p-4 text-center">
@@ -152,7 +152,7 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
                 <td className="p-4 text-right text-slate-400 font-bold tracking-tight">{formatInr(c.liabilities)}</td>
                 <td className="p-4">
                   <a href={c.source_url} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[10px] text-cyan-400 hover:text-white transition-all font-semibold">
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold">
                     MyNeta <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                 </td>

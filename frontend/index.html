@@ -1,24 +1,31 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#020617" />
+    <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="Open, source-linked data on Indian political money and public office: electoral bonds, candidate affidavits, MPs and MLAs, Lok Sabha questions and NGO foreign funding." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Raven: follow the money in Indian politics" />
     <meta property="og:description" content="Electoral bonds matched to parties, every 2024 Lok Sabha candidate and sitting MLA, 400,000 Lok Sabha questions, and NGO foreign funding. Every figure links to its public source." />
     <meta name="twitter:card" content="summary" />
-    
-    <!-- Premium Fonts -->
+    <script>
+      // Apply a theme the reader chose before first paint (otherwise the system setting applies)
+      try {
+        var theme = localStorage.getItem('raven-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <title>Raven: follow the money in Indian politics</title>
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-cyan-500 selection:text-black min-h-screen">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

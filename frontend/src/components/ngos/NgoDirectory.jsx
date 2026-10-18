@@ -48,7 +48,7 @@ export default function NgoDirectory({ onOpenNgo }) {
       <div className="overflow-x-auto border border-slate-900 rounded-xl">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[11px] font-bold tracking-wider text-slate-400">
+            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
               <th className="p-4">NGO Name & FCRA No.</th>
               <th className="p-4">State</th>
               <th className="p-4" title="Inferred from the organisation name">Sector (inferred)</th>
@@ -67,23 +67,23 @@ export default function NgoDirectory({ onOpenNgo }) {
             ) : rows.map((ngo) => (
               <tr key={ngo.id} className="hover:bg-slate-900/20 transition-all">
                 <td className="p-4">
-                  <span className="font-bold text-white text-xs tracking-wide block">{ngo.name}</span>
-                  <span className="text-[10px] text-slate-500">FCRA Registration: {ngo.fcra_registration_number}</span>
+                  <span className="font-bold text-white text-xs block">{ngo.name}</span>
+                  <span className="text-[12px] text-slate-500">FCRA Registration: {ngo.fcra_registration_number}</span>
                 </td>
                 <td className="p-4 text-xs text-slate-300">{ngo.state}</td>
                 <td className="p-4 text-xs text-slate-300">{ngo.sector}</td>
                 <td className="p-4 text-center">
-                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold border ${STATUS_COLORS[ngo.registration_status]}`}>
+                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[12px] font-bold border ${STATUS_COLORS[ngo.registration_status]}`}>
                     {statusLabel(ngo.registration_status)}
                   </span>
                 </td>
                 <td className="p-4 text-right">
                   <span className="text-emerald-400 font-bold tracking-tight">{formatInr(ngo.total_foreign_funding)}</span>
-                  <span className="text-[9px] text-slate-500 block mt-0.5">{ngo.donation_count} annual returns</span>
+                  <span className="text-[12px] text-slate-500 block mt-0.5">{ngo.donation_count} annual returns</span>
                 </td>
                 <td className="p-4 text-center">
                   <button onClick={() => onOpenNgo(ngo.id)}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[10px] text-cyan-400 hover:text-white transition-all font-semibold rounded">
+                    className="px-2.5 py-1 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold rounded">
                     View
                   </button>
                 </td>
