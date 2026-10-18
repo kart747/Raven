@@ -17,8 +17,8 @@ export default function EmbedButton({ id, height = 520 }) {
   };
   return (
     <button onClick={copy} title="Copy embed code"
-      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-800 text-[12px] text-slate-400 hover:text-white">
-      <Code2 className="w-3 h-3" /> {copied ? 'Copied' : 'Embed'}
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rule bg-surface text-[13px] text-ink-2 hover:text-ink hover:border-rule-strong">
+      <Code2 className="w-3.5 h-3.5" aria-hidden="true" /> {copied ? 'Copied' : 'Embed'}
     </button>
   );
 }
