@@ -595,7 +595,8 @@ def get_mp_activity_stats(db: Session):
             "total_mps": 0,
             "low_attendance_outliers": [],
             "top_debates_outliers": [],
-            "top_questions_outliers": []
+            "top_questions_outliers": [],
+            "parties": [],
         }
 
     # Aggregate metric calculations
@@ -681,7 +682,9 @@ def get_mp_activity_stats(db: Session):
         "total_mps": total_mps,
         "low_attendance_outliers": low_attendance,
         "top_debates_outliers": top_debates,
-        "top_questions_outliers": top_questions
+        "top_questions_outliers": top_questions,
+        "parties": [{"party": p, "mps": n} for p, n in db.query(models.MPActivity.party_name, func.count(models.MPActivity.id))
+                    .group_by(models.MPActivity.party_name).order_by(desc(func.count(models.MPActivity.id)), models.MPActivity.party_name)],
     }
 
 

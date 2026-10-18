@@ -10,6 +10,7 @@ import KeyFacts from './components/dashboard/KeyFacts';
 import StateDossier from './components/dashboard/StateDossier';
 import { useApiStatus, useCandidateStateSummary, useDashboardStats, useNgoStateTotals } from './lib/queries';
 import { useTheme } from './lib/theme';
+import ErrorBoundary from './components/ui/ErrorBoundary';
 import { API_BASE } from './api';
 
 // Tabs and profile windows load on demand to keep the first page light
@@ -187,6 +188,7 @@ export default function App() {
       )}
 
       <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <ErrorBoundary resetKey={activeTab}>
         {activeTab === 'dashboard' && (
           <div className="flex flex-col gap-8">
             <div>
@@ -241,8 +243,10 @@ export default function App() {
         {activeTab === 'brief' && <BriefViewer />}
         {activeTab === 'sources' && <Sources />}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
+      <ErrorBoundary floating resetKey={`${donorId}-${partyId}-${ngoId}-${candidateId}-${mpId}-${rsId}`}>
       <Suspense fallback={null}>
       {donorId != null && <DonorProfile donorId={donorId} onClose={() => setDonorId(null)} onOpenParty={(id) => setHash({ donor: null, party: id })} />}
       {partyId && <PartyProfile partyId={partyId} onClose={() => setPartyId(null)} onOpenDonor={(id) => setHash({ party: null, donor: id })}
@@ -267,6 +271,7 @@ export default function App() {
         />
       )}
       </Suspense>
+      </ErrorBoundary>
 
       <footer className="border-t border-rule mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid gap-4 md:grid-cols-[1fr_auto] text-[13px] text-muted">

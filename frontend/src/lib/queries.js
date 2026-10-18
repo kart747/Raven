@@ -223,3 +223,9 @@ export function useDebounced(value, ms = 300) {
   }, [value, ms]);
   return debounced;
 }
+
+export const useMpActivityStats = () =>
+  useQuery({ queryKey: ['mp-activity-stats'], queryFn: () => apiGet('/api/v1/mp-activity/stats') });
+
+export const useMpActivity = (params) =>
+  useQuery({ queryKey: ['mp-activity', params], queryFn: () => apiGet('/api/v1/mp-activity', params), placeholderData: keepPreviousData });

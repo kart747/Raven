@@ -244,6 +244,7 @@ class MPActivityStats(BaseModel):
     low_attendance_outliers: List[MPActivityResponse]
     top_debates_outliers: List[MPActivityResponse]
     top_questions_outliers: List[MPActivityResponse]
+    parties: List[dict] = []                     # [{"party": name as in the activity data, "mps": n}], for filters
 
 
 class LegislativeBillResponse(BaseModel):
