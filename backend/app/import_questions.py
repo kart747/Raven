@@ -2,7 +2,8 @@
 Lok Sabha questions, 15th-18th Lok Sabha (2009 onwards).
 
 Source: Vonter/india-representatives-activity (ODbL-1.0), compiled from sansad.in.
-Each row links to the official answer PDF on sansad.in.
+Each row links to the official answer PDF on sansad.in. A Lok Sabha that app/import_sansad.py has read directly from
+sansad.in (the current one, which Vonter's copy lags behind) is left as it is.
 
 Also links questions to electoral bond purchasers when a question's *title* contains a
 purchaser's distinctive name as an exact phrase. This is a text match, not a claim of any
@@ -16,10 +17,12 @@ import re
 import requests
 
 from .database import SessionLocal, ensure_schema
+from .import_sansad import ministry_name
 from . import models
 
 SOURCE = "https://raw.githubusercontent.com/Vonter/india-representatives-activity/main/activity/Questions/Lok%20Sabha/{n}th.csv"
 LOK_SABHAS = (15, 16, 17, 18)
+SANSAD_SOURCE = "https://sansad.in/api_ls/"   # source_url prefix of rows written by app/import_sansad.py
 BATCH = 10_000
 
 # Legal-form words stripped to get a company's distinctive name ("VEDANTA LIMITED" -> "VEDANTA")
@@ -90,7 +93,7 @@ def _rows(n: int):
             "date": date,
             "title": title,
             "question_type": (row.get("Type") or "").strip() or None,
-            "ministry": (row.get("Ministry or Category") or "").strip() or None,
+            "ministry": ministry_name(row.get("Ministry or Category")),
             "representative": who,
             "official_url": link,
             "source_url": SOURCE.format(n=n),
@@ -114,11 +117,14 @@ def run_import() -> dict:
     ensure_schema()
     db = SessionLocal()
     try:
+        Q = models.ParliamentQuestion
+        from_sansad = sorted(n for (n,) in db.query(Q.lok_sabha).filter(Q.source_url.like(SANSAD_SOURCE + "%")).distinct())
+        terms = [n for n in LOK_SABHAS if n not in from_sansad]
         db.query(models.QuestionMention).delete(synchronize_session=False)
-        db.query(models.ParliamentQuestion).delete(synchronize_session=False)
+        db.query(Q).filter(Q.lok_sabha.in_(terms)).delete(synchronize_session=False)
         now = datetime.datetime.utcnow()
         counts = {}
-        for n in LOK_SABHAS:
+        for n in terms:
             batch, total = [], 0
             for row in _rows(n):
                 batch.append({**row, "created_at": now})
@@ -130,7 +136,8 @@ def run_import() -> dict:
             counts[f"{n}th Lok Sabha"] = total + len(batch)
         db.commit()
         mentions = link_mentions(db)
-        return {"questions": counts, "total": sum(counts.values()), "purchaser_mentions": mentions}
+        return {"questions": counts, "total": sum(counts.values()), "purchaser_mentions": mentions,
+                "kept_from_sansad": [f"{n}th Lok Sabha" for n in from_sansad]}
     except Exception:
         db.rollback()
         raise
