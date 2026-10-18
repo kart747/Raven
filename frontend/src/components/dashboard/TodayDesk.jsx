@@ -6,7 +6,7 @@ import { itemTime, timeAgo } from '../../lib/time';
 import { EmptyNote, ErrorNote, Skeleton } from '../ui/Panel';
 import SourceNote from '../ui/SourceNote';
 
-const ROLE = { mp: 'Lok Sabha MP', rs: 'Rajya Sabha', mla: 'MLA', person: 'News' };
+const ROLE = { mp: 'Lok Sabha MP', rs: 'Rajya Sabha', mla: 'MLA' };
 
 /** Whether the front page's news is live: headlines arrive as Raven collects them, and when it last refreshed. */
 export function LiveStatus() {
@@ -84,43 +84,61 @@ function Stories({ onOpenLive }) {
   );
 }
 
-/** Who the news is naming most today. Members of Parliament and MLAs open their records; anyone else opens their news. */
+/** One ranked name: politicians open their declared records, anyone else opens their latest news. */
+function NameRow({ p, n, max, onOpenEntity }) {
+  const role = ROLE[p.kind];
+  return (
+    <li>
+      <button onClick={() => onOpenEntity({ kind: p.kind, ref: p.ref, label: p.label })}
+        className="group w-full text-left grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-3 py-2 border-b border-rule">
+        <span className="num text-[12px] text-faint text-right">{n + 1}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-[14px] font-semibold text-ink group-hover:underline">{p.label}</span>
+          <span className="relative block h-1 mt-1 bg-subtle rounded-sm overflow-hidden">
+            <span className={`block h-full ${p.kind === 'person' ? 'bg-ink-2' : 'bg-accent'}`} style={{ width: `${(100 * p.headlines) / max}%` }} />
+          </span>
+        </span>
+        <span className="text-right">
+          <span className="num block text-[13px] text-ink-2">{p.headlines}</span>
+          <span className="block text-[12px] leading-tight text-faint whitespace-nowrap">
+            {p.kind === 'person' ? `${p.publishers} publishers` : role}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function NameList({ rows, onOpenEntity, empty }) {
+  if (!rows.length) return <EmptyNote>{empty}</EmptyNote>;
+  const max = rows[0].headlines || 1;
+  return <ol className="mt-2">{rows.map((p, n) => <NameRow key={`${p.kind}-${p.ref}`} p={p} n={n} max={max} onOpenEntity={onOpenEntity} />)}</ol>;
+}
+
+/** Who the news is naming most today, in two lists so neither crowds out the other: members of Parliament and
+ * MLAs (open their records), and everyone else (actors, judges, officials, sportspeople; open their news). */
 function Named({ onOpenEntity }) {
   const { data, isLoading, isError, refetch } = useLiveTrending(24);
-  const people = (data?.people || []).slice(0, 10);
-  const max = people[0]?.headlines || 1;
+  const politicians = (data?.people || []).filter((p) => p.kind !== 'person').slice(0, 6);
+  const others = (data?.trending?.person || []).slice(0, 6).map((p) => ({ kind: 'person', ...p }));
   return (
     <section aria-labelledby="named-title">
       <h2 id="named-title" className="font-serif text-[20px] font-semibold text-ink">Named in the news today</h2>
       <p className="mt-1 text-[12px] text-faint">
-        People named most in news headlines in the last 24 hours{data ? `, out of ${num(data.headlines)} headlines` : ''}.
-        Members of Parliament and MLAs open their declared records; anyone else opens their latest news.
+        Named most in news headlines in the last 24 hours{data ? `, out of ${num(data.headlines)} headlines` : ''}.
       </p>
       {isLoading ? <div className="mt-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-9 w-full mt-2" />)}</div>
         : isError ? <ErrorNote onRetry={refetch} />
-          : !people.length ? <EmptyNote>Nobody is named by two or more publishers yet today.</EmptyNote> : (
-            <ol className="mt-3">
-              {people.map((p, n) => {
-                return (
-                  <li key={`${p.kind}-${p.ref}`}>
-                    <button onClick={() => onOpenEntity({ kind: p.kind, ref: p.ref, label: p.label })}
-                      className="group w-full text-left grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-3 py-2 border-b border-rule">
-                      <span className="num text-[12px] text-faint text-right">{n + 1}</span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-semibold text-ink group-hover:underline">{p.label}</span>
-                        <span className="relative block h-1 mt-1 bg-subtle rounded-sm overflow-hidden">
-                          <span className={`block h-full ${p.kind === 'person' ? 'bg-rule-strong' : 'bg-accent'}`} style={{ width: `${(100 * p.headlines) / max}%` }} />
-                        </span>
-                      </span>
-                      <span className="text-right">
-                        <span className="num block text-[13px] text-ink-2">{p.headlines}</span>
-                        {ROLE[p.kind] && <span className="block text-[12px] leading-tight text-faint whitespace-nowrap">{ROLE[p.kind]}</span>}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+          : (
+            <>
+              <h3 className="mt-4 text-[14px] font-semibold text-ink-2">Politicians</h3>
+              <NameList rows={politicians} onOpenEntity={onOpenEntity}
+                empty="No MP or MLA is named in two or more headlines yet today." />
+              <h3 className="mt-5 text-[14px] font-semibold text-ink-2">Beyond politics</h3>
+              <p className="text-[12px] text-faint">Anyone else two or more publishers named: opens their latest news.</p>
+              <NameList rows={others} onOpenEntity={onOpenEntity}
+                empty="Nobody else is named by two or more publishers yet today." />
+            </>
           )}
       {data?.people_note && <p className="mt-2 text-[12px] text-faint">{data.people_note} Being named is not an indication of anything else.</p>}
     </section>
