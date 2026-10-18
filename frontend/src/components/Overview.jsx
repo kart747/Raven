@@ -22,11 +22,11 @@ export default function Overview({ hash, setHash, selectedState, open }) {
     <div className="flex flex-col gap-8">
       <div>
         <h1 className="font-serif text-[28px] sm:text-[36px] leading-tight font-semibold text-ink max-w-4xl">
-          Follow the money in Indian politics.
+          {t('overview.title')}
         </h1>
         <p className="mt-2 text-[14px] text-muted max-w-3xl">
           <strong className="font-semibold text-ink-2">{t('notice.title')}</strong> {t('notice.body')}{' '}
-          <button onClick={() => setHash({ tab: 'sources' })} className="link">Sources and data quality</button>
+          <button onClick={() => setHash({ tab: 'sources' })} className="link">{t('overview.sources')}</button>
         </p>
       </div>
       <DashboardStats stats={stats} loading={isLoading} error={isError} onRetry={refetch} onOpenDonor={open.donor} onOpenParty={open.party}

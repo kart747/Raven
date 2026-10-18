@@ -1,4 +1,5 @@
 import { fiscalYear, formatCrore, num, pct } from '../lib/format';
+import { useT } from '../lib/i18n';
 import { partyColour } from '../lib/parties';
 import ColumnChart from './ui/ColumnChart';
 import { ErrorNote, Panel, PanelHeader, Skeleton } from './ui/Panel';
@@ -46,6 +47,7 @@ function LoadingState({ facts }) {
 }
 
 export default function DashboardStats({ stats, loading, error, onRetry, onOpenDonor, onOpenParty, facts }) {
+  const t = useT();
   if (error) return <>{facts}<Panel><ErrorNote onRetry={onRetry}>Could not load the electoral bond figures.</ErrorNote></Panel></>;
   if (loading || !stats) return <LoadingState facts={facts} />;
 
@@ -66,10 +68,10 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
   return (
     <div className="flex flex-col gap-8">
       <section aria-label="Headline figures" className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-y border-rule lg:divide-x divide-rule">
-        <Figure value={formatCrore(stats.total_funding, 0)} label="Electoral bonds encashed by parties" source="Apr 2019 – Feb 2024 · SBI disclosure" />
-        <Figure value={num(stats.total_donations_count)} label="Bonds, each matched to a party" source="Joined on the bond number" />
-        <Figure value={num(stats.total_donors_count)} label="Purchasers" source="Companies and individuals" />
-        <Figure value={num(stats.total_candidates_count)} label="Lok Sabha 2024 candidate affidavits" source="MyNeta / ADR" />
+        <Figure value={formatCrore(stats.total_funding, 0)} label={t('fig.bonds')} source={t('fig.bonds.src')} />
+        <Figure value={num(stats.total_donations_count)} label={t('fig.count')} source={t('fig.count.src')} />
+        <Figure value={num(stats.total_donors_count)} label={t('fig.purchasers')} source={t('fig.purchasers.src')} />
+        <Figure value={num(stats.total_candidates_count)} label={t('fig.affidavits')} source="MyNeta / ADR" />
       </section>
 
       {facts}

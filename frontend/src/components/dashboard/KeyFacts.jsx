@@ -5,8 +5,6 @@ import { LangContext, useT } from '../../lib/i18n';
 import EmbedButton from '../ui/EmbedButton';
 import { ErrorNote, Skeleton } from '../ui/Panel';
 
-const KIND_LABEL = { bonds: 'Electoral bonds', candidates: 'Affidavits', ngos: 'NGO funding', parliament: 'Parliament' };
-
 /** Factual statements computed live from the data; each opens the record or view behind it. */
 export default function KeyFacts({ onNavigate }) {
   const t = useT();
@@ -32,7 +30,7 @@ export default function KeyFacts({ onNavigate }) {
             : facts.map((f) => (
               <li key={f.id} className="border-b border-rule">
                 <button onClick={() => open(f.link)} className="group w-full text-left py-4 flex flex-col gap-1.5">
-                  <span className="text-[12px] text-faint">{KIND_LABEL[f.kind] || ''}</span>
+                  <span className="text-[12px] text-faint">{f.kind ? t(`kind.${f.kind}`) : ''}</span>
                   <span className="text-[15px] leading-snug text-ink">{f.text}</span>
                   <span className="inline-flex items-center gap-1 text-[12px] text-accent group-hover:underline">
                     {t('facts.view')} <ArrowRight className="w-3 h-3" aria-hidden="true" />
