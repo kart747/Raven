@@ -17,13 +17,14 @@ function Figure({ value, label, source }) {
 }
 
 /** A labelled horizontal bar; the whole row is a button when it opens something. */
-export function BarRow({ label, value, max, display, colour = 'rgb(var(--c-accent))', onClick, title, valueWidth = 'w-24' }) {
+export function BarRow({ label, value, max, display, colour = 'rgb(var(--c-accent))', onClick, title, valueWidth = 'sm:w-24' }) {
   const Tag = onClick ? 'button' : 'div';
+  // Phones: label and value on one line, the bar below. Wider: label | bar | value.
   return (
     <Tag onClick={onClick} title={title}
-      className={`group grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] items-center gap-3 py-1.5 w-full text-left ${onClick ? 'cursor-pointer' : ''}`}>
+      className={`group grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1.5 w-full text-left ${onClick ? 'cursor-pointer' : ''}`}>
       <span className={`truncate text-[13px] text-ink ${onClick ? 'group-hover:underline' : ''}`}>{label}</span>
-      <span className="h-3.5 bg-subtle rounded-sm overflow-hidden">
+      <span className="col-span-2 sm:col-span-1 order-last sm:order-none h-2.5 sm:h-3.5 bg-subtle rounded-sm overflow-hidden">
         <span className="block h-full rounded-sm" style={{ width: `${Math.max(0.5, (100 * value) / (max || 1))}%`, background: colour }} />
       </span>
       <span className={`num text-[13px] text-ink-2 text-right whitespace-nowrap ${valueWidth}`}>{display}</span>
@@ -86,13 +87,13 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
             description="Share of all encashed electoral bonds, by the party that encashed them. Select a party for its profile." />
           <div className="mt-4">
             {shown.map((p) => (
-              <BarRow key={p.party_id} label={p.party_name} title={`${p.party_name}: open party profile`} valueWidth="w-36"
+              <BarRow key={p.party_id} label={p.party_name} title={`${p.party_name}: open party profile`} valueWidth="sm:w-36"
                 value={p.amount} max={maxShare} colour={partyColour(p.party_id)}
                 display={<><span className="text-ink font-semibold">{formatCrore(p.amount, 0)}</span> <span className="text-faint w-10 inline-block">{pct(p.percentage)}</span></>}
                 onClick={() => onOpenParty?.(p.party_id)} />
             ))}
             {rest.length > 0 && (
-              <BarRow label={`${rest.length} other parties`} value={restAmount} max={maxShare} colour="rgb(var(--c-rule-strong))" valueWidth="w-36"
+              <BarRow label={`${rest.length} other parties`} value={restAmount} max={maxShare} colour="rgb(var(--c-rule-strong))" valueWidth="sm:w-36"
                 display={<><span className="text-ink font-semibold">{formatCrore(restAmount, 0)}</span> <span className="text-faint w-10 inline-block">{pct((100 * restAmount) / stats.total_funding)}</span></>} />
             )}
           </div>
@@ -107,7 +108,7 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
                 <CartesianGrid vertical={false} stroke="rgb(var(--c-rule))" />
                 <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }}
                   tickFormatter={(l) => l.replace('FY', '')} />
-                <YAxis tick={AXIS} tickLine={false} axisLine={false} width={72} tickFormatter={axisCrore} />
+                <YAxis tick={AXIS} tickLine={false} axisLine={false} width={48} tickFormatter={axisCrore} />
                 <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={(p) => (
                   <ChartTooltip {...p} render={(d) => (
                     <><div className="font-semibold text-ink">{d.label}</div><div className="num">{formatCrore(d.amount)} · {num(d.count)} bonds</div></>
@@ -149,7 +150,7 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
             <PanelHeader size="md" title="Purchasers by industry" description="Where a sourced industry is on file." />
             <div className="mt-4">
               {sectors.map((s) => (
-                <BarRow key={s.sector} label={s.sector} value={s.amount} max={sectors[0].amount} valueWidth="w-36"
+                <BarRow key={s.sector} label={s.sector} value={s.amount} max={sectors[0].amount} valueWidth="sm:w-36"
                   display={<><span className="text-ink font-semibold">{formatCrore(s.amount, 0)}</span> <span className="text-faint">{pct(s.percentage)}</span></>} />
               ))}
             </div>

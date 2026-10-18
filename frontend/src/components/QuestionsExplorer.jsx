@@ -47,7 +47,7 @@ export default function QuestionsExplorer() {
             <Subhead>Most-asked ministries</Subhead>
             <div className="mt-2">
               {stats.by_ministry.slice(0, 10).map((m) => (
-                <BarRow key={m.ministry} label={m.ministry} value={m.count} max={stats.by_ministry[0].count} valueWidth="w-16"
+                <BarRow key={m.ministry} label={m.ministry} value={m.count} max={stats.by_ministry[0].count} valueWidth="sm:w-16"
                   display={num(m.count)} title={`Show questions to ${m.ministry}`}
                   onClick={() => { setMinistry(m.ministry); setOffset(0); }} />
               ))}

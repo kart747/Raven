@@ -15,8 +15,8 @@ export const formatInr = (val) => {
   return `₹${group(val)}`;
 };
 
-/** Compact ₹ for chart axes: ₹6,000 Cr */
-export const axisCrore = (crores) => `₹${group(crores)} Cr`;
+/** Chart axis ticks in crore, with the unit given once in the chart's note: 6,000 */
+export const axisCrore = (crores) => group(crores);
 
 /** FY start year -> "FY2019-20" */
 export const fiscalYear = (year) => `FY${year}-${String((year + 1) % 100).padStart(2, '0')}`;

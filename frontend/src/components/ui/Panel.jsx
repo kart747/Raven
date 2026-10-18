@@ -55,7 +55,7 @@ export const INPUT =
 export const TABLE = 'w-full border-collapse text-[13px]';
 export const TH = 'px-3 py-2.5 text-left text-[12px] font-semibold text-muted bg-subtle border-b border-rule whitespace-nowrap';
 export const TD = 'px-3 py-3 border-b border-rule align-top';
-export const TABLE_WRAP = 'overflow-x-auto rounded-xl border border-rule';
+export const TABLE_WRAP = 'relative overflow-x-auto rounded-xl border border-rule';
 
 /** A request failed: say so plainly and offer a retry. */
 export function ErrorNote({ onRetry, children = 'Could not load this. The Raven API may be offline.', className = '' }) {

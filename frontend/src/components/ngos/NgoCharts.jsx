@@ -31,7 +31,7 @@ export default function NgoCharts({ stats, onOpenNgo }) {
               <BarChart data={yearly} margin={{ top: 22, right: 4, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="rgb(var(--c-rule))" />
                 <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }} tickFormatter={(l) => l.replace('FY', '')} />
-                <YAxis tick={AXIS} tickLine={false} axisLine={false} width={92} tickFormatter={axisCrore} />
+                <YAxis tick={AXIS} tickLine={false} axisLine={false} width={56} tickFormatter={axisCrore} />
                 <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={({ active, payload }) => (active && payload?.length ? (
                   <div className="panel rounded-lg px-3 py-2 text-[12px] shadow-2xl">
                     <div className="font-semibold text-ink">{payload[0].payload.label}</div>
@@ -51,7 +51,7 @@ export default function NgoCharts({ stats, onOpenNgo }) {
           <PanelHeader size="md" title="By sector" description="Inferred from each NGO's name, so approximate." />
           <div className="mt-3">
             {stats.sector_shares.map((s, i) => (
-              <BarRow key={s.sector} label={s.sector} value={s.amount} max={stats.sector_shares[0].amount} valueWidth="w-36"
+              <BarRow key={s.sector} label={s.sector} value={s.amount} max={stats.sector_shares[0].amount} valueWidth="sm:w-36"
                 colour={SECTOR_COLORS[s.sector] || FALLBACK_COLORS[i % FALLBACK_COLORS.length]}
                 display={<><span className="text-ink font-semibold">{formatCrore(s.amount, 0)}</span> <span className="text-faint">{pct(s.percentage)}</span></>} />
             ))}

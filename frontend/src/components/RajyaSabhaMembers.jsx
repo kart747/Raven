@@ -31,7 +31,7 @@ export default function RajyaSabhaMembers({ onOpenMember, onOpenParty }) {
           </div>
         </>} />
       {isLoading ? <SkeletonRows rows={8} /> : isError ? <ErrorNote onRetry={refetch}>Could not load Rajya Sabha members.</ErrorNote> : (
-        <div className="max-h-[520px] overflow-y-auto rounded-xl border border-rule">
+        <div className="relative max-h-[520px] overflow-y-auto rounded-xl border border-rule">
           <table className={TABLE}>
             <thead className="sticky top-0 z-10">
               <tr><th className={TH}>Member</th><th className={TH}>State</th><th className={TH}>Party</th><th className={`${TH} text-right`}>Term ends</th></tr>

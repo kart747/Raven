@@ -28,14 +28,14 @@ export default function PartyProfile({ partyId, onClose, onOpenDonor, onOpenCand
         {p.bonds.count > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <SheetSection title="Bonds encashed each year"
-              note={p.bonds.undisclosed_purchaser_amount > 0
-                ? `${formatCrore(p.bonds.undisclosed_purchaser_amount)} came from bonds whose purchaser the disclosure does not name.` : undefined}>
+              note={`₹ crore, by fiscal year.${p.bonds.undisclosed_purchaser_amount > 0
+                ? ` ${formatCrore(p.bonds.undisclosed_purchaser_amount)} came from bonds whose purchaser the disclosure does not name.` : ''}`}>
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={years} margin={{ top: 20, right: 4, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke="rgb(var(--c-rule))" vertical={false} />
                     <XAxis dataKey="fy" tick={CHART_AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }} tickFormatter={(l) => l.replace('FY', '')} />
-                    <YAxis tick={CHART_AXIS} tickLine={false} axisLine={false} width={72} tickFormatter={axisCrore} />
+                    <YAxis tick={CHART_AXIS} tickLine={false} axisLine={false} width={48} tickFormatter={axisCrore} />
                     <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={(t) => <ChartTip {...t} render={(d) => (
                       <><div className="font-semibold text-ink">{d.fy}</div><div className="num">{formatCrore(d.amount)} · {d.count.toLocaleString('en-IN')} bonds</div></>
                     )} />} />

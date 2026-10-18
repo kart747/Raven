@@ -60,13 +60,13 @@ export default function DonorProfile({ donorId, onClose, onOpenParty }) {
             ))}
           </SheetSection>
 
-          <SheetSection title="Encashed by month" note={p.note} className="lg:col-span-2">
+          <SheetSection title="Encashed by month" note={`₹ crore. ${p.note}`} className="lg:col-span-2">
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={series} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="rgb(var(--c-rule))" vertical={false} />
                   <XAxis dataKey="month" tick={CHART_AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }} minTickGap={24} />
-                  <YAxis tick={CHART_AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={axisCrore} />
+                  <YAxis tick={CHART_AXIS} tickLine={false} axisLine={false} width={44} tickFormatter={axisCrore} />
                   <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={(t) => <ChartTip {...t} render={(d) => (
                     <><div className="font-semibold text-ink">{d.month}</div><div className="num">₹{d.crore.toLocaleString('en-IN')} Cr encashed</div></>
                   )} />} />
