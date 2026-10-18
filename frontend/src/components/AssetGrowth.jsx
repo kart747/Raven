@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ExternalLink, TrendingUp } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { formatCrore } from '../lib/format';
 import { useAssetGrowth, useAssetGrowthElections } from '../lib/queries';
-import Spinner from './ui/Spinner';
+import { ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const SORTS = [
   { id: 'increase', label: 'Largest ₹ increase' },
@@ -17,72 +17,64 @@ export default function AssetGrowth({ onOpenParty }) {
   const [result, setResult] = useState('');
   const [election, setElection] = useState('Lok Sabha 2024');
   const { data: elections = [] } = useAssetGrowthElections();
-  const { data, isLoading, isError } = useAssetGrowth({ sort, result, election, limit: 25 });
+  const { data, isLoading, isError, refetch } = useAssetGrowth({ sort, result, election, limit: 25 });
   const before = data?.previous_election || 'before';
   const s = data?.summary;
-  const btn = (on) => `px-2.5 py-1 rounded-md text-[12px] border ${on ? 'border-cyan-700 text-cyan-300 bg-cyan-950/50' : 'border-slate-800 text-slate-400 hover:text-white'}`;
 
   return (
-    <div className="glass-panel rounded-2xl p-6 flex flex-col gap-4 shadow-xl">
-      <div>
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-cyan-400" /> Declared assets: {before} → {election}
-        </h2>
-        <p className="text-xs text-slate-400 max-w-3xl">
+    <Panel className="flex flex-col gap-5">
+      <PanelHeader
+        title={`Declared assets, ${before} to ${election}`}
+        description={<>
           Members elected in {before} who stood again in {election}, compared affidavit to affidavit by MyNeta.
-          {s && ` ${s.increased} of ${s.count} declared more in ${election}; ${s.doubled_or_more} at least doubled; median change +${s.median_pct}%.`}
+          {s && <strong className="font-semibold text-ink-2">{` ${s.increased} of ${s.count} declared more in ${election}; ${s.doubled_or_more} at least doubled; the median change was +${s.median_pct}%.`}</strong>}
           {' '}Figures are self-declared. Percentages from small earlier values can be very large. A change in declared
           assets is not by itself evidence of wrongdoing.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {SORTS.map((o) => <button key={o.id} onClick={() => setSort(o.id)} className={btn(sort === o.id)}>{o.label}</button>)}
-        <span className="w-3" />
-        <select value={election} onChange={(e) => setElection(e.target.value)}
-          className="px-2.5 py-1 rounded-md text-[12px] bg-slate-900/60 border border-slate-800 text-slate-300">
+        </>} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented label="Sort" value={sort} onChange={setSort} options={SORTS.map((o) => [o.id, o.label])} />
+        <Segmented label="Result" value={result} onChange={setResult} options={RESULTS.map((o) => [o.id, o.label])} />
+        <select value={election} onChange={(e) => setElection(e.target.value)} className={`${INPUT} w-auto py-1.5`} aria-label="Election">
           {elections.map((e) => <option key={e.election} value={e.election}>{e.election} ({e.count})</option>)}
         </select>
-        <span className="w-3" />
-        {RESULTS.map((o) => <button key={o.label} onClick={() => setResult(o.id)} className={btn(result === o.id)}>{o.label}</button>)}
       </div>
-      <div className="overflow-x-auto border border-slate-900 rounded-xl">
-        <table className="w-full border-collapse text-xs">
+      <div className={TABLE_WRAP}>
+        <table className={TABLE}>
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
-              <th className="p-3 text-left">Member</th>
-              <th className="p-3 text-left">Seat</th>
-              <th className="p-3 text-right">{before}</th>
-              <th className="p-3 text-right">{election}</th>
-              <th className="p-3 text-right">Change</th>
-              <th className="p-3 text-left">Result</th>
-              <th className="p-3 text-left">Source</th>
+            <tr>
+              <th className={TH}>Member</th>
+              <th className={TH}>Seat</th>
+              <th className={`${TH} text-right`}>{before}</th>
+              <th className={`${TH} text-right`}>{election}</th>
+              <th className={`${TH} text-right`}>Change</th>
+              <th className={TH}>Result</th>
+              <th className={TH}><span className="sr-only">Source</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900">
-            {isLoading ? <tr><td colSpan="7" className="p-8"><Spinner label="Loading..." /></td></tr>
-              : isError ? <tr><td colSpan="7" className="p-8 text-center text-red-400">Could not load comparisons.</td></tr>
-                : data.rows.length === 0 ? <tr><td colSpan="7" className="p-8 text-center text-slate-500">
-                  Not loaded yet: run <code className="text-slate-300">python -m app.cli ingest-asset-growth</code>.</td></tr>
+          <tbody>
+            {isLoading ? <tr><td colSpan="7" className="px-3"><SkeletonRows rows={8} /></td></tr>
+              : isError ? <tr><td colSpan="7"><ErrorNote onRetry={refetch}>Could not load the comparisons.</ErrorNote></td></tr>
+                : data.rows.length === 0 ? <tr><td colSpan="7" className="py-10 text-center text-muted">No comparisons for this election yet.</td></tr>
                   : data.rows.map((r) => (
-                    <tr key={r.comparison_url} className="hover:bg-slate-900/20">
-                      <td className="p-3">
-                        <div className="text-slate-100 font-semibold">{r.name}</div>
+                    <tr key={r.comparison_url} className="hover:bg-subtle/60">
+                      <td className={TD}>
+                        <div className="text-ink font-semibold">{r.name}</div>
                         {r.party_id ? (
-                          <button onClick={() => onOpenParty(r.party_id)} className="text-[12px] text-slate-400 hover:text-cyan-400">{r.party}</button>
-                        ) : <span className="text-[12px] text-slate-400">{r.party}</span>}
-                        {r.remarks && <div className="text-[12px] text-slate-500">{r.remarks}</div>}
+                          <button onClick={() => onOpenParty(r.party_id)} className="text-[12px] text-muted hover:text-ink hover:underline text-left">{r.party}</button>
+                        ) : <span className="text-[12px] text-muted">{r.party}</span>}
+                        {r.remarks && <div className="text-[12px] text-faint">{r.remarks}</div>}
                       </td>
-                      <td className="p-3 text-slate-300">{r.constituency || '—'}<div className="text-[12px] text-slate-500">{r.state}</div></td>
-                      <td className="p-3 text-right text-slate-400 tabular-nums">{formatCrore(r.assets_before, 1)}</td>
-                      <td className="p-3 text-right text-slate-200 tabular-nums">{formatCrore(r.assets_now, 1)}</td>
-                      <td className={`p-3 text-right tabular-nums font-bold ${r.increase >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                      <td className={TD}><span className="text-ink-2">{r.constituency || '—'}</span><div className="text-[12px] text-faint">{r.state}</div></td>
+                      <td className={`${TD} text-right num text-muted whitespace-nowrap`}>{formatCrore(r.assets_before, 1)}</td>
+                      <td className={`${TD} text-right num text-ink whitespace-nowrap`}>{formatCrore(r.assets_now, 1)}</td>
+                      <td className={`${TD} text-right num font-semibold whitespace-nowrap ${r.increase >= 0 ? 'text-ink' : 'text-muted'}`}>
                         {r.increase >= 0 ? '+' : '−'}{formatCrore(Math.abs(r.increase), 1)}
-                        <div className="text-[12px] font-normal text-slate-500">{r.pct != null ? `${r.pct > 0 ? '+' : ''}${r.pct}%` : ''}</div>
+                        <div className="text-[12px] font-normal text-faint">{r.pct != null ? `${r.pct > 0 ? '+' : ''}${r.pct.toLocaleString('en-IN')}%` : ''}</div>
                       </td>
-                      <td className="p-3">{r.won ? <span className="text-emerald-400">Re-elected</span> : <span className="text-slate-500">Not re-elected</span>}</td>
-                      <td className="p-3">
-                        <a href={r.comparison_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-400 hover:text-white">
-                          Compare <ExternalLink className="w-3 h-3" />
+                      <td className={`${TD} text-[13px]`}>{r.won ? <span className="text-pos">Re-elected</span> : <span className="text-muted">Not re-elected</span>}</td>
+                      <td className={`${TD} text-right`}>
+                        <a href={r.comparison_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline whitespace-nowrap">
+                          Compare <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       </td>
                     </tr>
@@ -90,6 +82,6 @@ export default function AssetGrowth({ onOpenParty }) {
           </tbody>
         </table>
       </div>
-    </div>
+    </Panel>
   );
 }

@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Award, Download, ExternalLink, Search } from 'lucide-react';
+import { Download, ExternalLink, Search } from 'lucide-react';
 import { apiUrl } from '../api';
 import { formatInr } from '../lib/format';
-import { useCandidateParties, useCandidates, useElections } from '../lib/queries';
+import { useCandidateParties, useCandidates, useDebounced, useElections } from '../lib/queries';
 import { STATES } from '../lib/states';
-import { INPUT, RESET_BTN } from './ngos/constants';
 import Pagination from './ui/Pagination';
-import Spinner from './ui/Spinner';
+import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
-const LIMIT = 10;
+const LIMIT = 25;
 const VIEWS = [
-  { id: 'ls', label: 'Lok Sabha 2024: all candidates', params: { house: 'Lok Sabha', election: 'Lok Sabha 2024' } },
-  { id: 'mp', label: 'Lok Sabha 2024: winners', params: { house: 'Lok Sabha', election: 'Lok Sabha 2024', winners_only: true } },
-  { id: 'bye', label: 'Lok Sabha by-elections', params: { house: 'Lok Sabha', election_prefix: 'Lok Sabha by-election' } },
-  { id: 'mla', label: 'Sitting MLAs (latest assembly elections)', params: { house: 'Vidhan Sabha' } },
+  { id: 'ls', label: 'Lok Sabha 2024 candidates', params: { house: 'Lok Sabha', election: 'Lok Sabha 2024' } },
+  { id: 'mp', label: 'Winners (MPs)', params: { house: 'Lok Sabha', election: 'Lok Sabha 2024', winners_only: true } },
+  { id: 'bye', label: 'By-elections', params: { house: 'Lok Sabha', election_prefix: 'Lok Sabha by-election' } },
+  { id: 'mla', label: 'Sitting MLAs', params: { house: 'Vidhan Sabha' } },
 ];
 
 export default function CandidatesTable({ initialFilterState, onOpenCandidate }) {
@@ -30,12 +29,13 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
   const { data: elections = [] } = useElections();
   const assemblies = elections.filter((e) => e.house === 'Vidhan Sabha');
 
+  const query = useDebounced(search.trim());
   const filters = {
     ...VIEWS.find((v) => v.id === view).params,
     ...(view === 'mla' ? { election } : {}),
-    search, party_id: party, state, sort_by: sortBy,
+    search: query, party_id: party, state, sort_by: sortBy,
   };
-  const { data, isLoading, isError } = useCandidates({ ...filters, limit: LIMIT, offset });
+  const { data, isLoading, isError, isFetching, refetch } = useCandidates({ ...filters, limit: LIMIT, offset });
   const { house, winners_only: winnersOnly, election: electionFilter, election_prefix: electionPrefix } = filters;
   const { data: parties = [] } = useCandidateParties({
     house, winners_only: winnersOnly, election: electionFilter, election_prefix: electionPrefix,
@@ -44,116 +44,86 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
   const update = (setter) => (e) => { setter(e.target.value); setOffset(0); };
 
   return (
-    <div className="glass-panel rounded-2xl p-6 flex flex-col gap-6 shadow-xl">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <Award className="w-5 h-5 text-cyan-400" /> Candidate Affidavits
-          </h2>
-          <p className="text-xs text-slate-400">
-            Self-declared in nomination papers, compiled by ADR/MyNeta. "Cases" are pending cases declared by the
-            candidate, not convictions.
-          </p>
-        </div>
-        <button onClick={() => window.open(apiUrl('/api/v1/candidates', { ...filters, export_csv: true }))}
-          className="flex items-center gap-2 self-start lg:self-center px-4 py-2 bg-cyan-950/80 border border-cyan-800/40 text-cyan-400 hover:bg-cyan-900/50 hover:text-white rounded-xl text-xs font-semibold transition-all">
-          <Download className="w-3.5 h-3.5" /> Export Filtered CSV
-        </button>
-      </div>
+    <Panel className="flex flex-col gap-5">
+      <PanelHeader
+        title="Candidate affidavits"
+        description={<>
+          Assets, liabilities, education and pending criminal cases as each candidate declared them in their nomination
+          papers, compiled by ADR on MyNeta. Cases are declared by the candidate and are not convictions.
+        </>}
+        actions={<button onClick={() => window.open(apiUrl('/api/v1/candidates', { ...filters, export_csv: true }))} className={BUTTON}>
+          <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download CSV
+        </button>} />
 
-      <div className="flex flex-wrap gap-2">
-        {VIEWS.map((v) => (
-          <button key={v.id} onClick={() => { setView(v.id); setOffset(0); }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-              view === v.id ? 'bg-cyan-950/60 border-cyan-700/50 text-cyan-300' : 'border-slate-800 text-slate-400 hover:text-white'}`}>
-            {v.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented label="Which candidates" value={view} onChange={(id) => { setView(id); setOffset(0); }} options={VIEWS.map((v) => [v.id, v.label])} />
         {view === 'mla' && (
-          <select value={election} onChange={update(setElection)} className={`${INPUT} py-1.5 text-xs appearance-none`}>
+          <select value={election} onChange={update(setElection)} className={`${INPUT} w-auto py-1.5`} aria-label="Assembly">
             <option value="">All assemblies ({assemblies.length})</option>
             {assemblies.map((e) => <option key={e.election} value={e.election}>{e.election} · {e.count} MLAs</option>)}
           </select>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-          <input type="text" placeholder="Search name or constituency..." value={search} onChange={update(setSearch)}
-            className={`w-full pl-10 pr-4 ${INPUT}`} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint" aria-hidden="true" />
+          <input type="search" placeholder="Name or constituency" aria-label="Search name or constituency" value={search} onChange={update(setSearch)}
+            className={`${INPUT} pl-9`} />
         </div>
-        <select value={state} onChange={update(setState)} className={`${INPUT} appearance-none`}>
-          <option value="">All States</option>
+        <select value={state} onChange={update(setState)} className={INPUT} aria-label="State">
+          <option value="">All states</option>
           {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select value={party} onChange={update(setParty)} className={`${INPUT} appearance-none`}>
-          <option value="">All Parties</option>
+        <select value={party} onChange={update(setParty)} className={INPUT} aria-label="Party">
+          <option value="">All parties</option>
           {parties.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.count})</option>)}
         </select>
-        <select value={sortBy} onChange={update(setSortBy)} className={`${INPUT} appearance-none`}>
-          <option value="">Sort (default)</option>
-          <option value="assets">Assets: high to low</option>
-          <option value="criminal_cases">Declared cases: high to low</option>
+        <select value={sortBy} onChange={update(setSortBy)} className={INPUT} aria-label="Sort">
+          <option value="">Sort by name</option>
+          <option value="assets">Assets, highest first</option>
+          <option value="criminal_cases">Declared cases, most first</option>
         </select>
-        <button onClick={() => { setSearch(''); setParty(''); setState(''); setSortBy(''); setElection(''); setOffset(0); }}
-          className={RESET_BTN}>Reset Filters</button>
       </div>
 
-      <div className="overflow-x-auto border border-slate-900 rounded-xl">
-        <table className="w-full text-left border-collapse">
+      <div className={TABLE_WRAP}>
+        <table className={TABLE}>
           <thead>
-            <tr className="border-b border-slate-900 bg-slate-950/40 text-[12px] font-bold text-slate-400">
-              <th className="p-4">Candidate</th>
-              <th className="p-4">Constituency & Election</th>
-              <th className="p-4">Education</th>
-              <th className="p-4 text-center">Declared Cases</th>
-              <th className="p-4 text-right">Assets</th>
-              <th className="p-4 text-right">Liabilities</th>
-              <th className="p-4">Source</th>
+            <tr>
+              <th className={TH}>Candidate</th>
+              <th className={TH}>Seat</th>
+              <th className={TH}>Education</th>
+              <th className={`${TH} text-right`}>Cases</th>
+              <th className={`${TH} text-right`}>Assets</th>
+              <th className={`${TH} text-right`}>Liabilities</th>
+              <th className={TH}><span className="sr-only">Source</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-900 text-sm">
+          <tbody className={isFetching && !isLoading ? 'opacity-60 transition-opacity' : ''}>
             {isLoading ? (
-              <tr><td colSpan="7" className="p-8"><Spinner label="Loading affidavits..." /></td></tr>
+              <tr><td colSpan="7" className="px-3"><SkeletonRows rows={10} /></td></tr>
             ) : isError ? (
-              <tr><td colSpan="7" className="p-8 text-center text-red-400 text-xs">Could not load candidates. Is the API running?</td></tr>
+              <tr><td colSpan="7"><ErrorNote onRetry={refetch}>Could not load candidates.</ErrorNote></td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan="7" className="p-8 text-center text-slate-500">
-                No matching records. If this is empty without filters, run
-                <code className="text-slate-300"> python -m app.cli ingest-candidates</code> /
-                <code className="text-slate-300"> ingest-assemblies</code>.
-              </td></tr>
+              <tr><td colSpan="7" className="py-10 text-center text-muted">No candidates match these filters.</td></tr>
             ) : rows.map((c) => (
-              <tr key={c.id} className="hover:bg-slate-900/20 transition-all">
-                <td className="p-4">
-                  <div className="font-bold text-white text-xs flex items-center gap-2">
-                    <button onClick={() => onOpenCandidate?.(c.id)} className="hover:text-cyan-400 text-left">{c.name}</button>
-                    {c.is_winner && (
-                      <span className="px-1.5 py-0.5 rounded text-[12px] font-bold bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-                        WON
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[12px] text-slate-400">{c.party_name}</span>
+              <tr key={c.id} className="hover:bg-subtle/60">
+                <td className={TD}>
+                  <button onClick={() => onOpenCandidate?.(c.id)} className="font-semibold text-ink text-left hover:underline">{c.name}</button>
+                  {c.is_winner && <span className="ml-2 text-[11px] font-semibold text-pos">Won</span>}
+                  <div className="text-[12px] text-muted">{c.party_name}</div>
                 </td>
-                <td className="p-4">
-                  <div className="text-xs font-semibold text-slate-300">{c.constituency}</div>
-                  <span className="text-[12px] text-slate-500">{c.state} · {c.election || c.year}</span>
+                <td className={TD}>
+                  <div className="text-ink-2">{c.constituency}</div>
+                  <div className="text-[12px] text-faint">{c.state} · {c.election || c.year}</div>
                 </td>
-                <td className="p-4 text-xs text-slate-300">{c.education}</td>
-                <td className="p-4 text-center">
-                  <span className={`inline-flex items-center justify-center min-w-7 h-7 px-1 text-xs font-bold rounded-full ${
-                    c.criminal_cases > 0 ? 'bg-red-950/60 border border-red-800/40 text-red-400' : 'bg-slate-900 border border-slate-800 text-slate-400'}`}>
-                    {c.criminal_cases}
-                  </span>
-                </td>
-                <td className="p-4 text-right text-emerald-400 font-bold tracking-tight">{formatInr(c.assets)}</td>
-                <td className="p-4 text-right text-slate-400 font-bold tracking-tight">{formatInr(c.liabilities)}</td>
-                <td className="p-4">
-                  <a href={c.source_url} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[12px] text-cyan-400 hover:text-white transition-all font-semibold">
-                    MyNeta <ExternalLink className="w-2.5 h-2.5" />
+                <td className={`${TD} text-ink-2`}>{c.education}</td>
+                <td className={`${TD} num text-right ${c.criminal_cases > 0 ? 'text-neg font-semibold' : 'text-faint'}`}>{c.criminal_cases}</td>
+                <td className={`${TD} num text-right text-ink font-semibold whitespace-nowrap`}>{formatInr(c.assets)}</td>
+                <td className={`${TD} num text-right text-muted whitespace-nowrap`}>{formatInr(c.liabilities)}</td>
+                <td className={`${TD} text-right`}>
+                  <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
+                    MyNeta <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
                 </td>
               </tr>
@@ -162,7 +132,7 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
         </table>
       </div>
 
-      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="records" onChange={setOffset} />
-    </div>
+      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="candidates" onChange={setOffset} fetching={isFetching && !isLoading} />
+    </Panel>
   );
 }
