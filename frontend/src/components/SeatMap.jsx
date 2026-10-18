@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { GeoJSON, MapContainer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { formatCrore } from '../lib/format';
+import { formatCrore, plural } from '../lib/format';
 import { useLokSabhaSeats } from '../lib/queries';
 import { LangContext } from '../lib/i18n';
 import EmbedButton from './ui/EmbedButton';
@@ -124,8 +124,8 @@ export default function SeatMap({ onOpenMp, onShowStates }) {
               <div className="mt-1 text-ink-2">
                 <div className="font-semibold">{h.winner.name}</div>
                 <div>{h.winner.party}</div>
-                <div className="num">{formatCrore(h.winner.assets, 1)} declared · <span className={h.winner.criminal_cases ? 'text-neg' : ''}>{h.winner.criminal_cases} pending cases declared</span></div>
-                <div className="text-faint">{h.candidates} candidates contested</div>
+                <div className="num">{formatCrore(h.winner.assets, 1)} declared · <span className={h.winner.criminal_cases ? 'text-neg' : ''}>{plural(h.winner.criminal_cases, 'pending case')} declared</span></div>
+                <div className="text-faint">{plural(h.candidates, 'candidate')} contested</div>
               </div>
             ) : (
               <div className="mt-1 text-muted">No match for this outline in the 2024 data{hover.properties.redrawn ? ` (seat redrawn, ${hover.properties.redrawn})` : ''}.</div>

@@ -1,9 +1,10 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ExternalLink, X } from 'lucide-react';
-import { formatCrore } from '../lib/format';
+import { ExternalLink } from 'lucide-react';
+import { axisCrore, formatCrore } from '../lib/format';
+import { partyColour } from '../lib/parties';
 import { useDonorProfile } from '../lib/queries';
-import Spinner from './ui/Spinner';
 import InTheNews from './live/InTheNews';
+import ProfileSheet, { CHART_AXIS, ChartTip, SHEET_ROW, SheetSection } from './ui/ProfileSheet';
 
 /** Monthly encashment totals, with every event month present so reference lines have an x position. */
 function monthlySeries(profile) {
@@ -32,142 +33,97 @@ function monthlySeries(profile) {
 }
 
 export default function DonorProfile({ donorId, onClose, onOpenParty }) {
-  const { data: p, isLoading, isError } = useDonorProfile(donorId);
+  const { data: p, isLoading, isError, refetch } = useDonorProfile(donorId);
   if (donorId == null) return null;
+  const series = p ? monthlySeries(p) : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80" onClick={onClose}>
-      <div className="glass-panel w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border-cyan-500/20"
-        onClick={(e) => e.stopPropagation()}>
-        {isLoading ? (
-          <div className="p-16"><Spinner label="Loading purchaser profile..." /></div>
-        ) : isError || !p ? (
-          <div className="p-16 text-center text-xs text-red-400">Could not load this purchaser.</div>
-        ) : (
-          <>
-            <div className="p-6 border-b border-slate-900 flex justify-between items-start gap-4">
-              <div>
-                <span className="text-[12px] text-cyan-400 font-bold">Electoral bond purchaser</span>
-                <h3 className="text-lg font-bold text-white">{p.name}</h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  {formatCrore(p.total_amount)} across {p.bond_count} encashed bonds
-                  {p.industry && p.industry !== 'Unknown' && ` · ${p.industry}`}
-                </p>
-              </div>
-              <button onClick={onClose} className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white">
-                <X className="w-4 h-4" />
+    <ProfileSheet onClose={onClose} kicker="Electoral bond purchaser" title={p?.name} isLoading={isLoading} isError={isError || (!isLoading && !p)}
+      onRetry={refetch} errorText="Could not load this purchaser."
+      subtitle={p && <>
+        <span className="num font-semibold text-ink">{formatCrore(p.total_amount)}</span> across {p.bond_count.toLocaleString('en-IN')} encashed bonds
+        {p.industry && p.industry !== 'Unknown' && ` · ${p.industry}`}
+      </>}>
+      {p && <>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <SheetSection title="Received by" className="lg:col-span-1">
+            {p.by_party.map((row) => (
+              <button key={row.party_id} onClick={() => onOpenParty?.(row.party_id)} className="group w-full text-left py-1.5">
+                <span className="flex justify-between gap-3 text-[13px]">
+                  <span className="text-ink group-hover:underline">{row.party_name}</span>
+                  <span className="num text-ink font-semibold whitespace-nowrap">{formatCrore(row.amount)}</span>
+                </span>
+                <span className="block h-1.5 bg-subtle rounded-sm mt-1 overflow-hidden">
+                  <span className="block h-full rounded-sm" style={{ width: `${(100 * row.amount) / p.total_amount}%`, background: partyColour(row.party_id) }} />
+                </span>
               </button>
+            ))}
+          </SheetSection>
+
+          <SheetSection title="Encashed by month" note={p.note} className="lg:col-span-2">
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={series} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="rgb(var(--c-rule))" vertical={false} />
+                  <XAxis dataKey="month" tick={CHART_AXIS} tickLine={false} axisLine={{ stroke: 'rgb(var(--c-rule-strong))' }} minTickGap={24} />
+                  <YAxis tick={CHART_AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={axisCrore} />
+                  <Tooltip cursor={{ fill: 'rgb(var(--c-subtle))' }} content={(t) => <ChartTip {...t} render={(d) => (
+                    <><div className="font-semibold text-ink">{d.month}</div><div className="num">₹{d.crore.toLocaleString('en-IN')} Cr encashed</div></>
+                  )} />} />
+                  <Bar dataKey="crore" fill="rgb(var(--c-accent))" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                  {p.events.map((e) => (
+                    <ReferenceLine key={e.id} x={e.event_date.slice(0, 7)} stroke="rgb(var(--c-warn))" strokeDasharray="4 3"
+                      label={{ value: e.event_type, position: 'top', fill: 'rgb(var(--c-warn))', fontSize: 11 }} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
             </div>
+          </SheetSection>
+        </div>
 
-            <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 flex flex-col gap-2">
-                <h4 className="text-xs font-bold text-slate-400">Encashments by month (₹ Cr)</h4>
-                <div className="h-56">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={monthlySeries(p)} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                      <XAxis dataKey="month" stroke="#475569" fontSize={9} tickLine={false} />
-                      <YAxis stroke="#475569" fontSize={9} tickLine={false} axisLine={false} width={40} />
-                      <Tooltip contentStyle={{ background: '#020617', border: '1px solid #1e293b', fontSize: 11 }}
-                        formatter={(v) => [`₹${v} Cr`, 'Encashed']} />
-                      <Bar dataKey="crore" fill="#06b6d4" radius={[3, 3, 0, 0]} />
-                      {p.events.map((e) => (
-                        <ReferenceLine key={e.id} x={e.event_date.slice(0, 7)} stroke="#f59e0b" strokeDasharray="4 3"
-                          label={{ value: e.event_type, position: 'top', fill: '#f59e0b', fontSize: 9 }} />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <p className="text-[12px] text-slate-500">{p.note}</p>
-
-                <h4 className="text-xs font-bold text-slate-400 mt-4">
-                  Lok Sabha questions naming this company ({p.questions_naming?.length || 0})
-                </h4>
-                {p.questions_naming?.length ? (
-                  <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1">
-                    {p.questions_naming.map((q) => (
-                      <a key={q.id} href={q.official_url} target="_blank" rel="noopener noreferrer"
-                        className="p-2 bg-slate-950/60 border border-slate-900 hover:border-slate-700 rounded-lg text-xs">
-                        <span className="text-slate-500 text-[12px]">{q.date} · {q.ministry} · {q.representative}</span>
-                        <p className="text-slate-200">{q.title}</p>
-                      </a>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500">No question titles name this company.</p>
-                )}
-                <p className="text-[12px] text-slate-500">
-                  Exact name matches in question titles only. Asking about a company says nothing about the member's
-                  relationship with it.
-                </p>
-
-                <div className="mt-4"><InTheNews kind="purchaser" refId={p.id} /></div>
-
-                <h4 className="text-xs font-bold text-slate-400 mt-4">Sourced events</h4>
-                {p.events.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    No events loaded for this purchaser. Add sourced rows to data/entity_events.csv and run
-                    <code className="text-slate-300"> python -m app.cli ingest-events</code>.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {p.events.map((e) => (
-                      <a key={e.id} href={e.source_url} target="_blank" rel="noopener noreferrer"
-                        className="p-3 bg-slate-950/60 border border-slate-900 hover:border-slate-700 rounded-xl text-xs flex justify-between gap-3">
-                        <div>
-                          <span className="text-amber-400 font-bold text-[12px]">{e.event_type}</span>
-                          <span className="text-slate-500 text-[12px] ml-2">{e.event_date}</span>
-                          <p className="text-slate-200 mt-0.5">{e.description}</p>
-                        </div>
-                        <span className="text-cyan-400 flex items-center gap-1 text-[12px] flex-shrink-0">
-                          {e.source_name || 'Source'} <ExternalLink className="w-3 h-3" />
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-5">
-                <div>
-                  <h4 className="text-xs font-bold text-slate-400 mb-2">Received by</h4>
-                  <div className="flex flex-col gap-1.5">
-                    {p.by_party.map((row) => (
-                      <div key={row.party_id} className="text-xs">
-                        <div className="flex justify-between">
-                          <button onClick={() => onOpenParty?.(row.party_id)} className="text-slate-200 hover:text-cyan-400 text-left">
-                            {row.party_name}
-                          </button>
-                          <span className="text-emerald-400 font-bold">{formatCrore(row.amount)}</span>
-                        </div>
-                        <div className="h-1.5 bg-slate-900 rounded mt-1">
-                          <div className="h-1.5 bg-cyan-500 rounded" style={{ width: `${(100 * row.amount) / p.total_amount}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="text-xs font-bold text-slate-400 mb-2">Spellings in the SBI data</h4>
-                  <ul className="text-[12px] text-slate-300 space-y-1">
-                    {p.spellings_in_source.map((s) => (
-                      <li key={s.raw_name} className="flex justify-between gap-2">
-                        <span className="font-mono break-all">{s.raw_name}</span>
-                        <span className="text-slate-500 flex-shrink-0">{s.bond_count} bonds bought</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-[12px] text-slate-500 mt-2">
-                    Spellings are merged when they differ only in spacing, punctuation, "&amp;/AND" or the legal suffix, or
-                    when the source cut a long name short.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </>
+        {p.events.length > 0 && (
+          <SheetSection title="Sourced events" note="Court orders, searches, contract awards and similar events from cited sources, on the same timeline as the encashments.">
+            {p.events.map((e) => (
+              <a key={e.id} href={e.source_url} target="_blank" rel="noopener noreferrer" className={`${SHEET_ROW} group items-start`}>
+                <span>
+                  <span className="text-[12px] font-semibold text-warn">{e.event_type}</span>
+                  <span className="text-[12px] text-faint ml-2">{e.event_date}</span>
+                  <span className="block text-ink group-hover:underline">{e.description}</span>
+                </span>
+                <span className="text-[12px] text-accent flex items-center gap-1 flex-shrink-0">{e.source_name || 'Source'} <ExternalLink className="w-3 h-3" aria-hidden="true" /></span>
+              </a>
+            ))}
+          </SheetSection>
         )}
-      </div>
-    </div>
+
+        <SheetSection title={`Lok Sabha questions naming this company (${p.questions_naming?.length || 0})`}
+          note="Exact name matches in question titles only. Asking about a company says nothing about the member's relationship with it.">
+          {p.questions_naming?.length ? (
+            <div className="max-h-72 overflow-y-auto pr-1">
+              {p.questions_naming.map((q) => (
+                <a key={q.id} href={q.official_url} target="_blank" rel="noopener noreferrer" className={`${SHEET_ROW} group flex-col !items-start gap-0.5`}>
+                  <span className="text-ink group-hover:underline">{q.title}</span>
+                  <span className="text-[12px] text-faint">{q.date} · {q.ministry} · {q.representative}</span>
+                </a>
+              ))}
+            </div>
+          ) : <p className="text-[13px] text-muted">No question titles name this company.</p>}
+        </SheetSection>
+
+        <InTheNews kind="purchaser" refId={p.id} />
+
+        <SheetSection title="Spellings in the SBI data"
+          note={'Spellings are merged when they differ only in spacing, punctuation, "&/AND" or the legal suffix, or when the source cut a long name short.'}>
+          <ul>
+            {p.spellings_in_source.map((s) => (
+              <li key={s.raw_name} className={SHEET_ROW}>
+                <span className="font-mono text-[12px] text-ink-2 break-all">{s.raw_name}</span>
+                <span className="num text-[12px] text-faint flex-shrink-0">{s.bond_count.toLocaleString('en-IN')} bonds bought</span>
+              </li>
+            ))}
+          </ul>
+        </SheetSection>
+      </>}
+    </ProfileSheet>
   );
 }

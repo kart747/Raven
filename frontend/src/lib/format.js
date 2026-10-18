@@ -23,3 +23,6 @@ export const fiscalYear = (year) => `FY${year}-${String((year + 1) % 100).padSta
 
 /** 47.46 -> "47%", 0.4 -> "0.4%" */
 export const pct = (v) => (v == null ? '—' : `${v >= 10 || Number.isInteger(v) ? Math.round(v) : v.toFixed(1)}%`);
+
+/** "1 case", "3 cases" */
+export const plural = (n, one, many = `${one}s`) => `${(n ?? 0).toLocaleString('en-IN')} ${n === 1 ? one : many}`;

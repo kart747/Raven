@@ -1,93 +1,77 @@
-import { ExternalLink, X } from 'lucide-react';
-import { formatCrore } from '../lib/format';
+import { ExternalLink } from 'lucide-react';
+import { formatCrore, plural } from '../lib/format';
 import { useCandidateProfile } from '../lib/queries';
-import Spinner from './ui/Spinner';
 import InTheNews from './live/InTheNews';
+import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from './ui/ProfileSheet';
 
-const pctChange = (a, b) => (b ? `${a >= b ? '+' : ''}${Math.round((100 * (a - b)) / b)}%` : 'n/a');
+const pctChange = (a, b) => (b ? `${a >= b ? '+' : ''}${Math.round((100 * (a - b)) / b).toLocaleString('en-IN')}%` : 'n/a');
 
 /** One candidate or MLA: affidavit, change since the previous affidavit, and the rest of the seat. */
 export default function CandidateProfile({ candidateId, onClose, onOpenParty, onOpenMp, onOpenCandidate }) {
-  const { data: c, isLoading, isError } = useCandidateProfile(candidateId);
+  const { data: c, isLoading, isError, refetch } = useCandidateProfile(candidateId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80" onClick={onClose}>
-      <div className="glass-panel w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border-cyan-500/20" onClick={(e) => e.stopPropagation()}>
-        {isLoading ? <div className="p-16"><Spinner label="Loading..." /></div> : isError || !c ? (
-          <div className="p-16 text-center text-xs text-red-400">Could not load this candidate.</div>
-        ) : (
-          <>
-            <div className="p-6 border-b border-slate-900 flex justify-between items-start gap-4">
-              <div>
-                <span className="text-[12px] text-cyan-400 font-bold">
-                  {c.house === 'Vidhan Sabha' ? 'MLA' : c.is_winner ? 'Elected' : 'Candidate'} · {c.election}
-                </span>
-                <h3 className="text-lg font-bold text-white">{c.name}</h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {c.constituency}, {c.state} ·{' '}
-                  <button onClick={() => onOpenParty(c.party_id)} className="hover:text-cyan-400 underline decoration-dotted">{c.party}</button>
-                  {c.is_winner && <span className="ml-2 text-emerald-400 font-bold">WON</span>}
-                </p>
-              </div>
-              <button onClick={onClose} className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+    <ProfileSheet onClose={onClose} width="max-w-3xl" isLoading={isLoading} isError={isError || (!isLoading && !c)} onRetry={refetch}
+      errorText="Could not load this candidate."
+      kicker={c && `${c.house === 'Vidhan Sabha' ? 'MLA' : c.is_winner ? 'Elected' : 'Candidate'} · ${c.election}`}
+      title={c?.name}
+      subtitle={c && <>
+        {c.constituency}, {c.state} · <button onClick={() => onOpenParty(c.party_id)} className="link">{c.party}</button>
+        {c.is_winner && <span className="ml-2 text-[12px] font-semibold text-pos">Won</span>}
+      </>}>
+      {c && <>
+        <SheetFigures items={[
+          { label: 'Declared assets', value: formatCrore(c.assets) },
+          { label: 'Declared liabilities', value: formatCrore(c.liabilities) },
+          { label: 'Pending criminal cases declared', value: c.criminal_cases, tone: c.criminal_cases ? 'text-neg' : 'text-ink' },
+          { label: 'Education', value: <span className="text-[17px]">{c.education}</span> },
+        ]} />
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] -mt-4">
+          <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">
+            Full affidavit on MyNeta <ExternalLink className="w-3 h-3" aria-hidden="true" />
+          </a>
+          {c.mp_id && <button onClick={() => onOpenMp(c.mp_id)} className="link">Parliament record</button>}
+        </div>
+
+        <SheetSection title="Change since the previous affidavit"
+          note={c.asset_change ? 'Self-declared figures. A change in declared assets is not by itself evidence of wrongdoing.' : undefined}>
+          {c.asset_change ? (
+            <dl>
+              <div className={SHEET_ROW}><dt className="text-muted">{c.asset_change.previous_election}</dt><dd className="num text-ink-2">{formatCrore(c.asset_change.previous_assets)}</dd></div>
+              <div className={SHEET_ROW}><dt className="text-muted">{c.election}</dt><dd className="num text-ink-2">{formatCrore(c.asset_change.assets)}</dd></div>
+              <div className={SHEET_ROW}><dt className="text-muted">Change</dt>
+                <dd className="num font-semibold text-ink">{pctChange(c.asset_change.assets, c.asset_change.previous_assets)}</dd></div>
+              {c.asset_change.remarks && <p className="text-[12px] text-faint mt-1">{c.asset_change.remarks}</p>}
+              <a href={c.asset_change.comparison_url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 mt-2 text-[13px]">
+                Side by side on MyNeta <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+            </dl>
+          ) : <p className="text-[13px] text-muted">MyNeta publishes this only for members who stood again after winning the previous election.</p>}
+        </SheetSection>
+
+        {c.house === 'Vidhan Sabha' && c.is_winner && <InTheNews kind="mla" refId={c.id} />}
+
+        {c.seat_field.length > 1 && (
+          <SheetSection title={`Everyone who stood in ${c.constituency} (${c.seat_field.length})`}>
+            <div className="max-h-80 overflow-y-auto pr-1">
+              {c.seat_field.map((o) => (
+                <button key={o.id} onClick={() => onOpenCandidate(o.id)} aria-current={o.id === c.id ? 'true' : undefined}
+                  className={`${SHEET_ROW} group ${o.id === c.id ? 'bg-subtle -mx-2 px-2' : ''}`}>
+                  <span className="min-w-0 truncate">
+                    <span className="text-ink group-hover:underline">{o.name}</span> <span className="text-faint">· {o.party_id}</span>
+                    {o.is_winner && <span className="ml-1.5 text-[12px] font-semibold text-pos">Won</span>}
+                  </span>
+                  <span className="num text-[12px] text-muted flex-shrink-0 whitespace-nowrap">
+                    {formatCrore(o.assets, 1)}{o.criminal_cases > 0 && <span className="text-neg"> · {plural(o.criminal_cases, 'case')}</span>}
+                  </span>
+                </button>
+              ))}
             </div>
-
-            <div className="p-6 flex flex-col gap-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div className="text-xs space-y-1.5">
-                  <h4 className="text-xs font-bold text-slate-400 mb-2">Affidavit</h4>
-                  <div className="flex justify-between"><span className="text-slate-400">Declared assets</span><span className="text-emerald-400 font-bold">{formatCrore(c.assets)}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-400">Declared liabilities</span><span className="text-slate-200">{formatCrore(c.liabilities)}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-400">Pending criminal cases declared</span>
-                    <span className={c.criminal_cases ? 'text-red-400 font-bold' : 'text-slate-200'}>{c.criminal_cases}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-400">Education</span><span className="text-slate-200">{c.education}</span></div>
-                  <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-400 hover:text-white pt-1">
-                    Full affidavit on MyNeta <ExternalLink className="w-3 h-3" />
-                  </a>
-                  {c.mp_id && (
-                    <button onClick={() => onOpenMp(c.mp_id)} className="block text-cyan-400 hover:text-white">Parliament record →</button>
-                  )}
-                </div>
-                <div className="text-xs space-y-1.5">
-                  <h4 className="text-xs font-bold text-slate-400 mb-2">Change since previous affidavit</h4>
-                  {c.asset_change ? (
-                    <>
-                      <div className="flex justify-between"><span className="text-slate-400">{c.asset_change.previous_election}</span><span className="text-slate-200">{formatCrore(c.asset_change.previous_assets)}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-400">{c.election}</span><span className="text-slate-200">{formatCrore(c.asset_change.assets)}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-400">Change</span>
-                        <span className="font-bold text-emerald-400">{pctChange(c.asset_change.assets, c.asset_change.previous_assets)}</span></div>
-                      {c.asset_change.remarks && <div className="text-[12px] text-slate-500">{c.asset_change.remarks}</div>}
-                      <a href={c.asset_change.comparison_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-400 hover:text-white">
-                        Side-by-side on MyNeta <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </>
-                  ) : <p className="text-slate-500">Only published for members who stood again after winning the previous election.</p>}
-                </div>
-              </div>
-
-              {c.house === 'Vidhan Sabha' && c.is_winner && <InTheNews kind="mla" refId={c.id} />}
-
-              {c.seat_field.length > 1 && (
-                <div>
-                  <h4 className="text-xs font-bold text-slate-400 mb-2">Everyone who stood in {c.constituency} ({c.seat_field.length})</h4>
-                  <div className="flex flex-col gap-0.5 max-h-64 overflow-y-auto pr-1 text-xs">
-                    {c.seat_field.map((o) => (
-                      <button key={o.id} onClick={() => onOpenCandidate(o.id)}
-                        className={`flex justify-between gap-3 p-1.5 rounded text-left hover:bg-slate-900 ${o.id === c.id ? 'bg-slate-900/70' : ''}`}>
-                        <span className="text-slate-200 truncate">{o.name} <span className="text-slate-500">· {o.party_id}</span>
-                          {o.is_winner && <span className="ml-1 text-emerald-400 text-[12px] font-bold">WON</span>}</span>
-                        <span className="text-slate-400 flex-shrink-0 tabular-nums">{formatCrore(o.assets, 1)}{o.criminal_cases > 0 && <span className="text-red-400"> · {o.criminal_cases} cases</span>}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <ul className="text-[12px] text-slate-500 list-disc pl-4 space-y-0.5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-            </div>
-          </>
+          </SheetSection>
         )}
-      </div>
-    </div>
+
+        <ul className="text-[12px] text-faint list-disc pl-4 space-y-0.5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+      </>}
+    </ProfileSheet>
   );
 }

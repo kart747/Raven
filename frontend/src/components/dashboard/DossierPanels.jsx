@@ -1,4 +1,4 @@
-import { formatCrore } from '../../lib/format';
+import { formatCrore, plural } from '../../lib/format';
 import { useRajyaSabha, useStateCandidates, useStateLegislative, useStateNgoSummary } from '../../lib/queries';
 import { STATUS_COLORS, statusLabel } from '../ngos/constants';
 import { ErrorNote, SkeletonRows } from '../ui/Panel';
@@ -54,7 +54,7 @@ export function CandidatesPanel({ state, summary, house = 'Lok Sabha', noun = 'C
                 </div>
                 <div className="text-right">
                   <span className="num text-ink font-semibold block">{formatCrore(c.assets)}</span>
-                  <span className={`text-[12px] ${c.criminal_cases ? 'text-neg' : 'text-faint'}`}>{c.criminal_cases} cases declared</span>
+                  <span className={`text-[12px] ${c.criminal_cases ? 'text-neg' : 'text-faint'}`}>{plural(c.criminal_cases, 'case')} declared</span>
                 </div>
               </button>
             ))}
