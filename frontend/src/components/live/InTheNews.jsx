@@ -88,6 +88,7 @@ export default function InTheNews({ kind, refId, title = 'In the news' }) {
         </div>
       )}
       <p className="text-[12px] text-faint mt-2">
+        <strong className="font-semibold text-muted">Headlines that name a person are not findings about them. Raven does not verify headlines.</strong>{' '}
         Headlines from public feeds{member ? ' and GDELT' : ''} that name this exactly; may include others with the same name.
         Opinion pieces are in grey and not counted.
         {member && ` ${searchNote(search)}`}
