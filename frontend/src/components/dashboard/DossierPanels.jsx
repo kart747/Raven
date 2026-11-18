@@ -138,7 +138,7 @@ export function LegislativePanel({ state, onOpenMp, onOpenRs }) {
               <div className="text-right">
                 {mp.attendance_pct != null
                   ? <span className="num text-ink block">{`${mp.attendance_pct.toFixed(1)}% attendance`}</span>
-                  : <AttendanceGap className="block max-w-[11rem] ml-auto" />}
+                  : <AttendanceGap className="block max-w-[17rem] ml-auto" />}
                 <span className="text-[12px] text-faint">{mp.debates_count} debates · {mp.questions_count} questions</span>
               </div>
             </div>

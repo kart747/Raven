@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { ATTENDANCE_NOT_RECORDED, ATTENDANCE_REASON, formatCrore } from '../lib/format';
+import { ATTENDANCE_REASON, ATTENDANCE_SHORT, formatCrore } from '../lib/format';
 import AttendanceGap from './ui/AttendanceGap';
 import { useMpProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
@@ -25,7 +25,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
           They come from the Vonter dataset, built from sansad.in, whose latest update stops there.
         </DataEndsNotice>
         <SheetFigures items={[
-          { label: 'Attendance', value: m.activity.attendance_pct != null ? `${m.activity.attendance_pct}%` : ATTENDANCE_NOT_RECORDED,
+          { label: 'Attendance', value: m.activity.attendance_pct != null ? `${m.activity.attendance_pct}%` : ATTENDANCE_SHORT,
             sub: m.activity.attendance_pct != null ? undefined : ATTENDANCE_REASON },
           { label: 'Debates', value: m.activity.debates },
           { label: 'Questions (18th Lok Sabha)', value: m.activity.questions },

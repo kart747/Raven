@@ -1,4 +1,4 @@
-import { ATTENDANCE_NOT_RECORDED, ATTENDANCE_REASON, attendanceBase, fiscalYear, formatCrore, plural } from '../lib/format';
+import { ATTENDANCE_NOT_RECORDED, attendanceBase, fiscalYear, formatCrore, plural } from '../lib/format';
 import { partyColour } from '../lib/parties';
 import { usePartyProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
@@ -26,7 +26,7 @@ export default function PartyProfile({ partyId, onClose, onOpenDonor, onOpenCand
           { label: 'Rajya Sabha members', value: p.rajya_sabha.members, sub: p.parliament.avg_attendance_pct != null
             ? `Lok Sabha MPs' attendance ${p.parliament.avg_attendance_pct}% (${attendanceBase(p.parliament.mps_with_attendance, p.parliament.mps_with_activity_data)})`
             : p.parliament.mps_with_activity_data > 0
-              ? `Lok Sabha MPs' attendance: ${ATTENDANCE_NOT_RECORDED} ${ATTENDANCE_REASON}` : undefined },
+              ? `Lok Sabha MPs' attendance: ${ATTENDANCE_NOT_RECORDED}` : undefined },
         ]} />
 
         {p.bonds.count > 0 && (

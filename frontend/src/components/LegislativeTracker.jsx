@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download, ExternalLink, Search } from 'lucide-react';
 import { apiUrl } from '../api';
-import { ATTENDANCE_NOT_RECORDED, attendanceBase, num } from '../lib/format';
+import { ATTENDANCE_SHORT, attendanceBase, num } from '../lib/format';
 import AttendanceGap from './ui/AttendanceGap';
 import { useDebounced, useMpActivity, useMpActivityStats } from '../lib/queries';
 import { STATES } from '../lib/states';
@@ -50,7 +50,7 @@ function Ranked({ title, note, rows, value, onOpenMp }) {
 }
 
 function Attendance({ pct, avg }) {
-  if (pct == null) return <AttendanceGap className="block w-36" />;
+  if (pct == null) return <AttendanceGap className="block max-w-[17rem]" />;
   const low = pct < 50;
   return (
     <div className="w-36" title={`${pct}% of sittings; average ${avg?.toFixed(1)}%`}>
@@ -112,7 +112,7 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
       ) : (
         <>
           <section aria-label="Lok Sabha figures" className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-y border-rule lg:divide-x divide-rule">
-            <Figure value={avg != null ? `${avg.toFixed(1)}%` : ATTENDANCE_NOT_RECORDED}
+            <Figure value={avg != null ? `${avg.toFixed(1)}%` : ATTENDANCE_SHORT}
               label={`Average attendance, MPs with a record (${attendanceBase(stats.attendance_recorded, stats.total_mps)})`} />
             <Figure value={num(stats.total_debates)} label="Debates taken part in" />
             <Figure value={num(stats.total_questions)} label="Questions asked" />

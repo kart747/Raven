@@ -20,8 +20,9 @@ export const formatInr = (val) => {
 };
 
 /** Shown wherever an MP has no attendance figure. One place, so every page says the same thing. */
-export const ATTENDANCE_NOT_RECORDED = 'Not recorded';
-export const ATTENDANCE_REASON = '(ministers do not sign the register)';
+export const ATTENDANCE_SHORT = 'Not recorded';   // for a big figure, with the reason as its caption
+export const ATTENDANCE_REASON = 'Ministers and some office-holders (e.g. the Speaker) do not sign the attendance register.';
+export const ATTENDANCE_NOT_RECORDED = `Not recorded in the source data. ${ATTENDANCE_REASON}`;
 
 /** "n = 482 of 544 MPs": how many MPs an average is over, out of how many there are */
 export const attendanceBase = (recorded, total) => `n = ${num(recorded)} of ${num(total)} MPs`;
