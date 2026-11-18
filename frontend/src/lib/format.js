@@ -4,12 +4,16 @@ const group = (n, digits = 0) =>
 /** Indian digit grouping: 4,00,638 */
 export const num = (n) => (n == null ? '—' : group(Number(n)));
 
-/** ₹ in crore with Indian grouping, e.g. ₹12,768.45 Cr */
-export const formatCrore = (val, digits = 2) => `₹${group((val || 0) / 1e7, digits)} Cr`;
+/** Shown instead of a figure when the source gave none. A missing value is never drawn as ₹0; a real zero is. */
+export const NOT_DISCLOSED = 'Not disclosed';
+const isMissing = (val) => val === undefined || val === null || Number.isNaN(Number(val));
 
-/** ₹ scaled to Cr / Lakh / rupees depending on size */
+/** ₹ in crore with Indian grouping, e.g. ₹12,768.45 Cr; "Not disclosed" for null / undefined */
+export const formatCrore = (val, digits = 2) => (isMissing(val) ? NOT_DISCLOSED : `₹${group(val / 1e7, digits)} Cr`);
+
+/** ₹ scaled to Cr / Lakh / rupees depending on size; "Not disclosed" for null / undefined */
 export const formatInr = (val) => {
-  if (val === undefined || val === null) return '₹0';
+  if (isMissing(val)) return NOT_DISCLOSED;
   if (Math.abs(val) >= 1e7) return `₹${group(val / 1e7, 2)} Cr`;
   if (Math.abs(val) >= 1e5) return `₹${group(val / 1e5, 2)} Lakh`;
   return `₹${group(val)}`;
