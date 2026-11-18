@@ -200,7 +200,7 @@ are pending cases, not convictions. To correct a record or make a right-of-reply
 - About 10% of encashed bonds (≈ ₹870 Cr) were bought before 12 Apr 2019, and the disclosure names no purchaser for them. They show as *"Purchaser not disclosed"*.
 - Bond data has no state field, so state views show national party totals.
 - NGO **registration status** is not in the FCRA returns data. It shows *"Unverified"* until you load an official MHA list.
-- NGO **sector** is inferred from the organisation's name with keyword rules and can be wrong for individual NGOs.
+- NGO **sector** is inferred from the organisation's name with whole-word keyword rules and can be wrong for individual NGOs. There is no religion-based category. After changing the rules, `scripts/reclassify_ngo_sectors.py` re-labels an existing database (dry run by default).
 - Purchaser **industry** is empty until you add a sourced `data/donor_industry.csv`.
 - Candidate figures are self-declared. **"Criminal cases" are pending cases declared in the affidavit, not convictions.**
 - A date overlap between a bond and an event is **not** evidence of a connection, and the UI says so.

@@ -10,7 +10,6 @@ export const statusLabel = (status) => (status === 'Unknown' ? 'Unverified' : st
 export const SECTOR_COLORS = {
   'Social Relief / Other': '#8a8478',
   'Education': '#d08a2e',
-  'Faith-based': '#3f8f5a',
   'Healthcare & Research': '#3b7dd8',
   'Policy & Advocacy': '#6a5acd',
   'Human Rights Advocacy': '#c0475d',

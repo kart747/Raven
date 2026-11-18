@@ -60,11 +60,33 @@ def test_fcra_year_is_fiscal_start_year():
     assert parse_year("") is None
 
 
-def test_sector_is_name_based_and_neutral():
-    assert determine_sector("ST. MARY'S CHURCH TRUST") == "Faith-based"
-    assert determine_sector("SHRI RAM MANDIR SAMITI") == "Faith-based"
+def test_sector_is_name_based_and_has_no_religion_category():
+    from app.import_fcra_bulk import SECTOR_KEYWORDS
+    assert "Faith-based" not in [sector for sector, _ in SECTOR_KEYWORDS]
+    # A name that only signals a faith falls into the default, whichever faith it is
+    for name in ("ST. MARY'S CHURCH TRUST", "SHRI RAM MANDIR SAMITI", "JAMA MASJID COMMITTEE", "GURUDWARA SEVA SOCIETY",
+                 "RAMAKRISHNA MISSION ASHRAM", "ANANDA MISSION CHARITABLE TRUST"):
+        assert determine_sector(name) == "Social Relief / Other", name
+    # ...but what an organisation says it does still counts
+    assert determine_sector("GURU NANAK MISSION HOSPITAL TRUST") == "Healthcare & Research"
+    assert determine_sector("ST. XAVIER'S SCHOOL SOCIETY") == "Education"
     assert determine_sector("RURAL HEALTH SOCIETY") == "Healthcare & Research"
     assert determine_sector("AADHAR") == "Social Relief / Other"
+
+
+def test_sector_keywords_match_whole_words_only():
+    # Substrings of longer words must not count: PRESS in DEPRESSED, NEWS in GOODNEWS, MEDIA in MEDIAN
+    for name in ("DEPRESSED PEOPLE'S WELFARE TRUST", "KARUNYA GOODNEWS CHURCH TRUST", "MEDIAN FOUNDATION",
+                 "COMMISSION ON SOCIAL WELFARE", "ADMISSION AID SOCIETY", "IMPRESSION TRUST", "THEATRE OF THE OPPRESSED"):
+        assert determine_sector(name) == "Social Relief / Other", name
+    # Whole words, plurals and the listed inflections still match, in any case and next to punctuation
+    assert determine_sector("village schools trust") == "Education"
+    assert determine_sector("RURAL ENVIRONMENTAL FOUNDATION") == "Environmental Advocacy"
+    assert determine_sector("ALL INDIA JOURNALISTS ASSOCIATION") == "Media & Policy"
+    assert determine_sector("PRESS CLUB (REGD.)") == "Media & Policy"
+    assert determine_sector("HUMAN RIGHTS LAW NETWORK") == "Human Rights Advocacy"
+    assert determine_sector("") == "Social Relief / Other"
+    assert determine_sector(None) == "Social Relief / Other"
 
 
 def test_state_names_are_canonical():

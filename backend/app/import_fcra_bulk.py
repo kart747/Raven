@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import csv
 from datetime import datetime
@@ -21,25 +22,40 @@ STATUS_OVERRIDES_PATH = os.environ.get(
 )
 VALID_STATUSES = {"Active", "Suspended", "Cancelled"}
 
+# Sector is a guess from the NGO's name alone (the FCRA returns carry no sector), so it is labelled "inferred" in the UI.
+# There is deliberately no religion-based category: a name keyword cannot say what an organisation does, and the
+# vocabulary for different faiths cannot be made even. NGOs that matched one before now match another category here
+# (for example a church-run hospital is "Healthcare") or fall into the default.
+DEFAULT_SECTOR = "Social Relief / Other"
 SECTOR_KEYWORDS = [
-    ("Faith-based", ["CHURCH", "DIOCESE", "MISSION", "PARISH", "TEMPLE", "MANDIR", "MASJID", "MOSQUE",
-                     "MADRASA", "GURUDWARA", "MATH ", "ASHRAM", "WAQF", "BAPTIST", "CATHOLIC", "SISTERS OF"]),
-    ("Education", ["SCHOOL", "COLLEGE", "EDUCATION", "ACADEMY", "LITERACY", "STUDENT", "TEACHER", "UNIVERSITY"]),
-    ("Healthcare & Research", ["HEALTH", "MEDICAL", "HOSPITAL", "CLINIC", "CANCER", "DISEASE", "PHARMACY", "WELLNESS"]),
-    ("Policy & Advocacy", ["RESEARCH", "POLICY", "ADVOCACY", "STUDIES", "FORUM", "DEMOCRACY"]),
-    ("Environmental Advocacy", ["FOREST", "ENVIRONMENT", "WILDLIFE", "NATURE", "CLIMATE", "POLLUTION", "CONSERVATION"]),
-    ("Media & Policy", ["MEDIA", "NEWS", "JOURNAL", "PRESS", "BROADCAST", "PUBLICATIONS", "COMMUNICATION"]),
+    ("Education", ["SCHOOL", "COLLEGE", "EDUCATION", "EDUCATIONAL", "ACADEMY", "ACADEMIES", "LITERACY", "STUDENT",
+                   "TEACHER", "UNIVERSITY", "UNIVERSITIES"]),
+    ("Healthcare & Research", ["HEALTH", "HEALTHCARE", "MEDICAL", "HOSPITAL", "CLINIC", "CANCER", "DISEASE", "PHARMACY", "WELLNESS"]),
+    ("Policy & Advocacy", ["RESEARCH", "POLICY", "POLICIES", "ADVOCACY", "STUDIES", "FORUM", "DEMOCRACY"]),
+    ("Environmental Advocacy", ["FOREST", "FORESTRY", "ENVIRONMENT", "ENVIRONMENTAL", "WILDLIFE", "NATURE", "CLIMATE", "POLLUTION",
+                                "CONSERVATION"]),
+    ("Media & Policy", ["MEDIA", "NEWS", "JOURNAL", "JOURNALIST", "JOURNALISM", "PRESS", "BROADCAST", "BROADCASTING", "PUBLICATION",
+                        "COMMUNICATION"]),
     ("Human Rights Advocacy", ["HUMAN RIGHTS", "JUSTICE", "LIBERTY", "EQUALITY"]),
 ]
 
 
+def _whole_word(words):
+    """Matches a keyword only as a whole word (or its plural): MEDIA is not in MEDIAN, PRESS is not in IMPRESSION."""
+    alternatives = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+    return re.compile(rf"(?<![A-Z0-9])(?:{alternatives})S?(?![A-Z0-9])")
+
+
+SECTOR_PATTERNS = [(sector, _whole_word(words)) for sector, words in SECTOR_KEYWORDS]
+
+
 def determine_sector(name):
-    """Best-effort sector inferred from the NGO's name only (the FCRA returns carry no sector)."""
-    name_upper = f" {name.upper()} "
-    for sector, words in SECTOR_KEYWORDS:
-        if any(w in name_upper for w in words):
+    """Best-effort sector inferred from the NGO's name only. First category with a whole-word match wins."""
+    name_upper = (name or "").upper()
+    for sector, pattern in SECTOR_PATTERNS:
+        if pattern.search(name_upper):
             return sector
-    return "Social Relief / Other"
+    return DEFAULT_SECTOR
 
 
 def load_status_overrides():
