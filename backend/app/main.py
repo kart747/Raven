@@ -32,6 +32,7 @@ from .import_member_terms import career as member_career
 from .live.lookup import matching
 from .live.sources import BY_KEY as LIVE_SOURCE_KEYS
 from .seats import alias as seat_alias
+from .person_match import same_person
 from .seed import seed_db
 
 logger = logging.getLogger("raven")
@@ -862,18 +863,19 @@ def read_lok_sabha_seats(db: Session = Depends(get_db)):
     winners = {(w.state, w.constituency): w for w in
                db.query(C).filter(C.election == "Lok Sabha 2024", C.is_winner.is_(True))}
     party_names = dict(db.query(models.Party.id, models.Party.name))
-    mp_ids = {}
+    mps_by_seat = {}   # a seat refilled at a by-election has two MP records: pick the one that is the winner
     for mp in db.query(models.MPActivity):
         for name in (mp.constituency, seat_alias(mp.state_represented, mp.constituency)):
             if name:
-                mp_ids[(mp.state_represented, _seat_key(name))] = mp.id
+                mps_by_seat.setdefault((mp.state_represented, _seat_key(name)), []).append(mp)
 
     seats = {}
     for state, seat, n, with_cases in rows:
         w = winners.get((state, seat))
         seats[f"{state}|{seat}"] = {
             "state": state, "constituency": seat, "candidates": n, "candidates_with_cases": int(with_cases or 0),
-            "mp_id": mp_ids.get((state, _seat_key(seat))),
+            "mp_id": next((mp.id for mp in mps_by_seat.get((state, _seat_key(seat)), [])
+                           if w and same_person(w.name, mp.mp_name)), None),
             "winner": None if not w else {
                 "name": w.name, "party_id": w.party_id, "party": party_names.get(w.party_id, w.party_id),
                 "criminal_cases": w.criminal_cases, "assets": w.assets, "source_url": w.source_url,
@@ -1257,7 +1259,8 @@ def read_candidate_profile(candidate_id: int, db: Session = Depends(get_db)):
     mp_id = None
     if c.house == "Lok Sabha" and c.is_winner:
         for mp in db.query(models.MPActivity).filter(models.MPActivity.state_represented == c.state):
-            if _seat_key(c.constituency) in (_seat_key(mp.constituency), _seat_key(seat_alias(mp.state_represented, mp.constituency))):
+            if _seat_key(c.constituency) in (_seat_key(mp.constituency), _seat_key(seat_alias(mp.state_represented, mp.constituency))) \
+                    and same_person(c.name, mp.mp_name):   # a by-election winner is not the MP they replaced
                 mp_id = mp.id
                 break
 
@@ -1311,8 +1314,10 @@ def read_mp_profile(mp_id: int, db: Session = Depends(get_db)):
                                - difflib.SequenceMatcher(None, _seat_key(mp.constituency), close[1]).ratio() > 0.1):
             seat_winners = [c for c in state_winners if _seat_key(c.constituency) == close[0]]
     seat_winners.sort(key=lambda c: (c.election != "Lok Sabha 2024", c.election or ""), reverse=True)
+    # Only the same person's affidavit: a seat can change hands at a by-election, so a seat match alone is not enough.
+    # With no clear name match nothing is shown, rather than another person's assets and declared cases.
     affidavit = next((c for c in seat_winners if _seat_key(c.name) == _seat_key(mp.mp_name)), None) \
-        or (seat_winners[0] if seat_winners else None)
+        or next((c for c in seat_winners if same_person(c.name, mp.mp_name)), None)
     # Earlier terms (same seat, compatible name) let questions follow the member's own spelling in each term
     terms = member_career(db, mp)
     asked_by = or_(Q.representative == mp.mp_name,
@@ -1357,7 +1362,7 @@ def read_mp_profile(mp_id: int, db: Session = Depends(get_db)):
         "bills": [{"title": b.bill_title, "status": b.current_status, "introduced_on": b.introduced_on,
                    "official_url": b.official_url} for b in bills],
         "notes": [
-            "Affidavit matched by constituency and state (one MP per seat).",
+            "Affidavit matched by constituency, state and name. If the name on the affidavit is not clearly the same person, no affidavit is shown.",
             "Earlier terms are linked only when the seat, state and name all match; terms in a different seat are not shown.",
             "Questions cover the 15th-18th Lok Sabha for the linked terms.",
             "'Criminal cases' are pending cases declared in the affidavit, not convictions.",

@@ -53,7 +53,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
                   Full affidavit on MyNeta <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </a>
               </dl>
-            ) : <p className="text-[13px] text-muted">No matching 2024 affidavit found for this seat.</p>}
+            ) : <p className="text-[13px] text-muted">No linked affidavit. Raven shows an affidavit only when the name on it clearly matches this MP.</p>}
           </SheetSection>
           <SheetSection title="Questions by ministry" note={`${m.questions_total.toLocaleString('en-IN')} questions across the linked terms.`}>
             {m.questions_by_ministry.length ? (
