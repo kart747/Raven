@@ -236,7 +236,8 @@ class MPActivityListResponse(BaseModel):
 
 
 class MPActivityStats(BaseModel):
-    national_average_attendance: float
+    national_average_attendance: Optional[float] = None   # over the MPs with a figure; None when none has
+    attendance_recorded: int = 0                          # how many of total_mps have an attendance figure
     total_debates: int
     total_questions: int
     total_bills: int

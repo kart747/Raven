@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
-import { formatCrore } from '../lib/format';
+import { ATTENDANCE_NOT_RECORDED, ATTENDANCE_REASON, formatCrore } from '../lib/format';
+import AttendanceGap from './ui/AttendanceGap';
 import { useMpProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
 import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from './ui/ProfileSheet';
@@ -24,7 +25,8 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
           They come from the Vonter dataset, built from sansad.in, whose latest update stops there.
         </DataEndsNotice>
         <SheetFigures items={[
-          { label: 'Attendance', value: m.activity.attendance_pct != null ? `${m.activity.attendance_pct}%` : 'Not recorded' },
+          { label: 'Attendance', value: m.activity.attendance_pct != null ? `${m.activity.attendance_pct}%` : ATTENDANCE_NOT_RECORDED,
+            sub: m.activity.attendance_pct != null ? undefined : ATTENDANCE_REASON },
           { label: 'Debates', value: m.activity.debates },
           { label: 'Questions (18th Lok Sabha)', value: m.activity.questions },
           { label: 'Private member bills', value: m.activity.private_member_bills },
@@ -85,7 +87,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
                     <tr key={t.lok_sabha}>
                       <td className={`${TD} text-ink`}>{t.lok_sabha}th</td>
                       <td className={`${TD} text-ink-2`}>{t.constituency}<span className="text-faint"> · {t.party}</span></td>
-                      <td className={`${TD} text-right num`}>{t.attendance_pct != null ? `${t.attendance_pct}%` : '—'}</td>
+                      <td className={`${TD} text-right num`}>{t.attendance_pct != null ? `${t.attendance_pct}%` : <AttendanceGap />}</td>
                       <td className={`${TD} text-right num`}>{t.debates ?? '—'}</td>
                       <td className={`${TD} text-right num`}>{t.questions ?? '—'}</td>
                       <td className={`${TD} text-right num`}>{t.private_member_bills ?? '—'}</td>

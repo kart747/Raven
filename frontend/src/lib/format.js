@@ -19,6 +19,13 @@ export const formatInr = (val) => {
   return `₹${group(val)}`;
 };
 
+/** Shown wherever an MP has no attendance figure. One place, so every page says the same thing. */
+export const ATTENDANCE_NOT_RECORDED = 'Not recorded';
+export const ATTENDANCE_REASON = '(ministers do not sign the register)';
+
+/** "n = 482 of 544 MPs": how many MPs an average is over, out of how many there are */
+export const attendanceBase = (recorded, total) => `n = ${num(recorded)} of ${num(total)} MPs`;
+
 /** Chart axis ticks in crore, with the unit given once in the chart's note: 6,000 */
 export const axisCrore = (crores) => group(crores);
 

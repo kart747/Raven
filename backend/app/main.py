@@ -1206,7 +1206,9 @@ def read_party_profile(party_id: str, db: Session = Depends(get_db)):
         func.count(C.id), func.sum(case((C.criminal_cases > 0, 1), else_=0)),
     ).filter(C.party_id == party_id, C.house == "Vidhan Sabha").one()
 
-    attendance, mp_rows = db.query(func.avg(models.MPActivity.attendance_pct), func.count(models.MPActivity.id))\
+    attendance, mp_rows, attendance_rows = db.query(
+        func.avg(models.MPActivity.attendance_pct), func.count(models.MPActivity.id),
+        func.count(models.MPActivity.attendance_pct))\
         .filter(models.MPActivity.party_name == party.name).one()
     R = models.RajyaSabhaMember
     rs_members = db.query(R).filter(R.party_id == party_id).order_by(R.state, R.name).all()
@@ -1232,7 +1234,7 @@ def read_party_profile(party_id: str, db: Session = Depends(get_db)):
             "by_state": [{"state": st, "election": e, "mlas": n} for st, e, n in mla_by_state],
         },
         "rajya_sabha": {"members": len(rs_members), "list": [_rs_dict(m) for m in rs_members]},
-        "parliament": {"mps_with_activity_data": mp_rows,
+        "parliament": {"mps_with_activity_data": mp_rows, "mps_with_attendance": attendance_rows,
                        "avg_attendance_pct": round(float(attendance), 1) if attendance is not None else None},
         "notes": [
             "Bond totals are encashments into this party's accounts, 12 Apr 2019 – 24 Jan 2024 (SBI disclosure, 21 Mar 2024).",

@@ -1,4 +1,4 @@
-import { fiscalYear, formatCrore, plural } from '../lib/format';
+import { ATTENDANCE_NOT_RECORDED, ATTENDANCE_REASON, attendanceBase, fiscalYear, formatCrore, plural } from '../lib/format';
 import { partyColour } from '../lib/parties';
 import { usePartyProfile } from '../lib/queries';
 import InTheNews from './live/InTheNews';
@@ -23,7 +23,10 @@ export default function PartyProfile({ partyId, onClose, onOpenDonor, onOpenCand
           { label: 'Electoral bonds received', value: p.bonds.total ? formatCrore(p.bonds.total, 0) : '—', sub: p.bonds.count ? `${p.bonds.count.toLocaleString('en-IN')} bonds` : 'None recorded' },
           { label: 'Lok Sabha 2024 seats won', value: p.lok_sabha_2024.winners, sub: `of ${p.lok_sabha_2024.candidates} candidates` },
           { label: 'Sitting MLAs', value: p.assemblies.mlas.toLocaleString('en-IN'), sub: `${p.assemblies.by_state.length} assemblies` },
-          { label: 'Rajya Sabha members', value: p.rajya_sabha.members, sub: p.parliament.avg_attendance_pct != null ? `Lok Sabha MPs' attendance ${p.parliament.avg_attendance_pct}%` : undefined },
+          { label: 'Rajya Sabha members', value: p.rajya_sabha.members, sub: p.parliament.avg_attendance_pct != null
+            ? `Lok Sabha MPs' attendance ${p.parliament.avg_attendance_pct}% (${attendanceBase(p.parliament.mps_with_attendance, p.parliament.mps_with_activity_data)})`
+            : p.parliament.mps_with_activity_data > 0
+              ? `Lok Sabha MPs' attendance: ${ATTENDANCE_NOT_RECORDED} ${ATTENDANCE_REASON}` : undefined },
         ]} />
 
         {p.bonds.count > 0 && (

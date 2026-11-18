@@ -1,4 +1,5 @@
 import { formatCrore, plural } from '../../lib/format';
+import AttendanceGap from '../ui/AttendanceGap';
 import { useRajyaSabha, useStateCandidates, useStateLegislative, useStateNgoSummary } from '../../lib/queries';
 import { STATUS_COLORS, statusLabel } from '../ngos/constants';
 import { ErrorNote, SkeletonRows } from '../ui/Panel';
@@ -135,7 +136,9 @@ export function LegislativePanel({ state, onOpenMp, onOpenRs }) {
                 <span className="text-[12px] text-muted">{mp.constituency} · {mp.party_name}</span>
               </div>
               <div className="text-right">
-                <span className="num text-ink block">{mp.attendance_pct != null ? `${mp.attendance_pct.toFixed(1)}% attendance` : 'Attendance not recorded'}</span>
+                {mp.attendance_pct != null
+                  ? <span className="num text-ink block">{`${mp.attendance_pct.toFixed(1)}% attendance`}</span>
+                  : <AttendanceGap className="block max-w-[11rem] ml-auto" />}
                 <span className="text-[12px] text-faint">{mp.debates_count} debates · {mp.questions_count} questions</span>
               </div>
             </div>

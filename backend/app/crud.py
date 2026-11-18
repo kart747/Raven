@@ -588,7 +588,8 @@ def get_mp_activity_stats(db: Session):
     total_mps = db.query(models.MPActivity).count()
     if total_mps == 0:
         return {
-            "national_average_attendance": 0.0,
+            "national_average_attendance": None,
+            "attendance_recorded": 0,
             "total_debates": 0,
             "total_questions": 0,
             "total_bills": 0,
@@ -600,7 +601,9 @@ def get_mp_activity_stats(db: Session):
         }
 
     # Aggregate metric calculations
-    avg_attendance = db.query(func.avg(models.MPActivity.attendance_pct)).scalar() or 0.0
+    # Average over the MPs who have a figure (ministers and the Speaker have none); None, not 0, when nobody has one
+    avg_attendance, attendance_recorded = db.query(
+        func.avg(models.MPActivity.attendance_pct), func.count(models.MPActivity.attendance_pct)).one()
     total_debates = db.query(func.sum(models.MPActivity.debates_count)).scalar() or 0
     total_questions = db.query(func.sum(models.MPActivity.questions_count)).scalar() or 0
     total_bills = db.query(func.sum(models.MPActivity.bills_introduced)).scalar() or 0
@@ -675,7 +678,8 @@ def get_mp_activity_stats(db: Session):
         })
 
     return {
-        "national_average_attendance": float(avg_attendance),
+        "national_average_attendance": float(avg_attendance) if avg_attendance is not None else None,
+        "attendance_recorded": int(attendance_recorded),
         "total_debates": int(total_debates),
         "total_questions": int(total_questions),
         "total_bills": int(total_bills),
@@ -736,7 +740,7 @@ def get_legislators(
 def get_legislator_stats(db: Session):
     stats = get_mp_activity_stats(db)
     return {
-        "national_average_attendance": stats["national_average_attendance"],
+        "national_average_attendance": stats["national_average_attendance"] or 0.0,   # deprecated endpoint keeps its float
         "total_debates": stats["total_debates"],
         "total_questions": stats["total_questions"],
         "total_bills": stats["total_bills"],

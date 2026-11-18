@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Download, ExternalLink, Search } from 'lucide-react';
 import { apiUrl } from '../api';
-import { num } from '../lib/format';
+import { ATTENDANCE_NOT_RECORDED, attendanceBase, num } from '../lib/format';
+import AttendanceGap from './ui/AttendanceGap';
 import { useDebounced, useMpActivity, useMpActivityStats } from '../lib/queries';
 import { STATES } from '../lib/states';
 import QuestionsExplorer from './QuestionsExplorer';
@@ -11,7 +12,6 @@ import SourceNote, { DataEndsNotice } from './ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, Skeleton, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
-const NO_ATTENDANCE = "The source has no attendance figure for this MP (ministers and the Speaker, for example, don't sign the attendance register).";
 const OUTLIERS = [['', 'All MPs'], ['low_attendance', 'Attendance below 50%'], ['top_debates', 'Most debates'], ['top_questions', 'Most questions']];
 const SORTS = { attendance: 'Attendance', debates: 'Debates', questions: 'Questions', bills: 'Bills' };
 
@@ -50,7 +50,7 @@ function Ranked({ title, note, rows, value, onOpenMp }) {
 }
 
 function Attendance({ pct, avg }) {
-  if (pct == null) return <span className="text-[12px] text-faint" title={NO_ATTENDANCE}>Not recorded</span>;
+  if (pct == null) return <AttendanceGap className="block w-36" />;
   const low = pct < 50;
   return (
     <div className="w-36" title={`${pct}% of sittings; average ${avg?.toFixed(1)}%`}>
@@ -112,7 +112,8 @@ export default function LegislativeTracker({ onOpenMp, onOpenEntity }) {
       ) : (
         <>
           <section aria-label="Lok Sabha figures" className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-y border-rule lg:divide-x divide-rule">
-            <Figure value={`${avg.toFixed(1)}%`} label="Average attendance, MPs with a record" />
+            <Figure value={avg != null ? `${avg.toFixed(1)}%` : ATTENDANCE_NOT_RECORDED}
+              label={`Average attendance, MPs with a record (${attendanceBase(stats.attendance_recorded, stats.total_mps)})`} />
             <Figure value={num(stats.total_debates)} label="Debates taken part in" />
             <Figure value={num(stats.total_questions)} label="Questions asked" />
             <Figure value={num(stats.total_bills)} label="Private member bills introduced" />
