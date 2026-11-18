@@ -1,7 +1,7 @@
 // Where corrections go. One place, so the footer, profiles, About page and Sources page never disagree.
-// Set VITE_CORRECTIONS_EMAIL in frontend/.env (or the build environment) before deploying.
-export const PLACEHOLDER_EMAIL = '<PUT_EMAIL_HERE>';
-export const CORRECTIONS_EMAIL = import.meta.env.VITE_CORRECTIONS_EMAIL || PLACEHOLDER_EMAIL;
+// VITE_CORRECTIONS_EMAIL (frontend/.env, or the Docker build arg of the same name) overrides the default.
+const DEFAULT_CORRECTIONS_EMAIL = 'ravenosint.contact@gmail.com';
+export const CORRECTIONS_EMAIL = import.meta.env.VITE_CORRECTIONS_EMAIL || DEFAULT_CORRECTIONS_EMAIL;
 export const HAS_CORRECTIONS_EMAIL = CORRECTIONS_EMAIL.includes('@');
 
 export const RESPONSE_DAYS = 7;

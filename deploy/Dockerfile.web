@@ -6,6 +6,9 @@ RUN npm ci
 COPY frontend/ .
 # Same origin as the API (Caddy proxies /api), so requests are relative
 ENV VITE_API_URL=/
+# .env files are not in the build context (see .dockerignore), so the corrections address is a build arg
+ARG VITE_CORRECTIONS_EMAIL=ravenosint.contact@gmail.com
+ENV VITE_CORRECTIONS_EMAIL=$VITE_CORRECTIONS_EMAIL
 RUN npm run build
 
 FROM caddy:2-alpine
