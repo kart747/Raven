@@ -187,6 +187,14 @@ data/               optional hand-curated, source-cited CSVs
 docker-compose.yml  Postgres + API + web
 ```
 
+## Corrections
+
+Raven names real people and organisations. Inclusion is not an allegation of wrongdoing, and declared criminal cases
+are pending cases, not convictions. To correct a record or make a right-of-reply request, email
+<PUT_EMAIL_HERE>; we aim to respond within 7 days. You can also open a
+[public correction issue](https://github.com/kart747/Raven/issues/new?template=data-correction.yml). Set
+`VITE_CORRECTIONS_EMAIL` in `frontend/.env` so the site shows the same address.
+
 ## Data quality and known gaps
 
 - About 10% of encashed bonds (≈ ₹870 Cr) were bought before 12 Apr 2019, and the disclosure names no purchaser for them. They show as *"Purchaser not disclosed"*.

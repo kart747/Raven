@@ -51,6 +51,8 @@ const STRINGS = {
     'footer.data': 'Data: SBI/ECI, ADR/MyNeta, MHA FCRA returns, Lok Sabha (via Vonter), PIB',
     'footer.code': 'Source code (AGPL-3.0)',
     'footer.report': 'Report an error',
+    'footer.reportGithub': 'GitHub issue (public)',
+    'footer.aboutPage': 'About and corrections',
     'footer.about': 'Raven is open source and joins public records on Indian political money and public office. It names real people and organisations, so corrections come first.',
     'footer.releases': 'Data downloads',
     'footer.api': 'API',

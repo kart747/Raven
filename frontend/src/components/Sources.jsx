@@ -1,8 +1,8 @@
 import { ExternalLink } from 'lucide-react';
 import DataQualityPanel from './DataQualityPanel';
 import { Panel, PanelHeader } from './ui/Panel';
-
-const GITHUB = 'https://github.com/kart747/Raven';
+import { EmailLink } from './ui/Disclaimer';
+import { GITHUB, GITHUB_CORRECTION_URL, RESPONSE_DAYS } from '../lib/contact';
 
 // Mirrors the "Data sources" table in the README
 const SOURCES = [
@@ -149,11 +149,17 @@ export default function Sources() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel>
           <PanelHeader size="md" title="Found an error?"
-            description="Raven names real people and organisations, so corrections come first. Report the record and link the official source that shows the correct value. Corrections are public on GitHub." />
-          <a href={`${GITHUB}/issues/new?template=data-correction.yml`} target="_blank" rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-ink text-page text-[13px] font-semibold hover:opacity-90">
-            Report an error <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-          </a>
+            description="Raven names real people and organisations, so corrections come first. Name the record and link the official source that shows the correct value." />
+          <p className="mt-4 text-[14px] text-ink-2">
+            Email <strong className="font-semibold text-ink"><EmailLink /></strong> for a private correction or a right-of-reply request.
+            We aim to respond within {RESPONSE_DAYS} days.
+          </p>
+          <p className="mt-2 text-[13px] text-muted">
+            Prefer to discuss it openly?{' '}
+            <a href={GITHUB_CORRECTION_URL} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">
+              Open a public GitHub issue <ExternalLink className="w-3 h-3" aria-hidden="true" />
+            </a>
+          </p>
         </Panel>
         <Panel>
           <PanelHeader size="md" title="Crawling and storage"

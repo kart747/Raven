@@ -6,6 +6,8 @@ import { useApiStatus } from './lib/queries';
 import { useTheme } from './lib/theme';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { API_BASE } from './api';
+import Disclaimer, { EmailLink } from './components/ui/Disclaimer';
+import { GITHUB, GITHUB_CORRECTION_URL } from './lib/contact';
 
 // Tabs and profile windows load on demand to keep the first page light
 const Overview = lazy(() => import('./components/Overview'));
@@ -15,6 +17,7 @@ const CandidatesTable = lazy(() => import('./components/CandidatesTable'));
 const NgosTracker = lazy(() => import('./components/NgosTracker'));
 const LegislativeTracker = lazy(() => import('./components/LegislativeTracker'));
 const Sources = lazy(() => import('./components/Sources'));
+const About = lazy(() => import('./components/About'));
 const BriefViewer = lazy(() => import('./components/BriefViewer'));
 const DonorProfile = lazy(() => import('./components/DonorProfile'));
 const PartyProfile = lazy(() => import('./components/PartyProfile'));
@@ -31,6 +34,7 @@ const LivePanel = lazy(() => import('./components/live/LivePanel'));
 const EMBED_IDS = ['flows', 'facts', 'map', 'seats', 'live'];   // widgets for <iframe>s at #embed=<id>
 
 const TABS = ['dashboard', 'live', 'parties', 'donations', 'candidates', 'ngos', 'legislative', 'brief', 'sources'];
+const PAGES = [...TABS, 'about'];   // 'about' is reached from the footer, not the tab bar
 
 /** Placeholder while a tab's code loads */
 function TabFallback() {
@@ -48,7 +52,7 @@ export default function App() {
   const [hash, setHash] = useHashParams();
   const lang = LANGS.some((l) => l.id === hash.lang) ? hash.lang : 'en';
   const t = (key) => translate(lang, key);
-  const activeTab = TABS.includes(hash.tab) ? hash.tab : 'dashboard';
+  const activeTab = PAGES.includes(hash.tab) ? hash.tab : 'dashboard';
   const selectedState = hash.state || null;
   const donorId = hash.donor ? Number(hash.donor) : null;
   const ngoId = hash.ngo ? Number(hash.ngo) : null;
@@ -182,6 +186,7 @@ export default function App() {
         )}
         {activeTab === 'brief' && <BriefViewer />}
         {activeTab === 'sources' && <Sources />}
+        {activeTab === 'about' && <About onOpenSources={() => setHash({ tab: 'sources' })} />}
         </Suspense>
         </ErrorBoundary>
       </main>
@@ -220,10 +225,16 @@ export default function App() {
             <p className="font-serif text-lg font-bold text-ink">Raven</p>
             <p className="mt-1">{t('footer.about')}</p>
             <p className="mt-2 text-[12px] text-faint">{t('footer.data')}</p>
+            <Disclaimer className="mt-3" />
           </div>
           <ul className="flex flex-wrap md:flex-col gap-x-4 gap-y-1.5 md:text-right">
-            <li><a href="https://github.com/kart747/Raven/issues/new?template=data-correction.yml" target="_blank" rel="noopener noreferrer" className="text-ink font-semibold hover:underline">{t('footer.report')}</a></li>
-            <li><a href="https://github.com/kart747/Raven" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.code')}</a></li>
+            <li className="text-ink font-semibold">
+              {t('footer.report')}: <EmailLink className="underline underline-offset-2 hover:text-accent" />
+              <span className="block md:inline font-normal text-muted"> <span aria-hidden="true" className="hidden md:inline">· </span>or{' '}
+                <a href={GITHUB_CORRECTION_URL} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.reportGithub')}</a></span>
+            </li>
+            <li><button onClick={() => setHash({ tab: 'about' })} className="hover:text-ink hover:underline">{t('footer.aboutPage')}</button></li>
+            <li><a href={GITHUB} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.code')}</a></li>
             <li><a href="https://github.com/kart747/Raven/releases" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.releases')}</a></li>
             <li><a href={`${API_BASE}/docs`} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.api')}</a></li>
           </ul>

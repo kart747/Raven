@@ -4,7 +4,10 @@ labels: ["data-correction"]
 body:
   - type: markdown
     attributes:
-      value: Raven names real people and organisations, so corrections are handled first. Please link the official source.
+      value: |
+        Raven names real people and organisations, so corrections are handled first. Please link the official source.
+
+        **This issue is public.** For a private correction or a right-of-reply request, email <PUT_EMAIL_HERE> instead; we aim to respond within 7 days.
   - type: input
     id: where
     attributes:

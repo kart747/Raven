@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { ErrorNote, Skeleton } from './Panel';
+import Disclaimer from './Disclaimer';
 
 /**
  * A profile (purchaser, party, MP, candidate, NGO…) in a sheet over the right of the page.
@@ -52,6 +53,7 @@ export default function ProfileSheet({ onClose, kicker, title, subtitle, actions
               <Skeleton className="h-32" />
             </div>
           ) : isError ? <ErrorNote onRetry={onRetry}>{errorText || 'Could not load this profile.'}</ErrorNote> : children}
+          <Disclaimer className="border-t border-rule pt-4" />
         </div>
       </div>
     </div>
