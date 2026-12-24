@@ -32,6 +32,15 @@ def normalise(text: str) -> str:
     return " " + " ".join(_WORD.findall(text)) + " "
 
 
+# "UP" or "U.P." in capitals, in a headline that is not itself all capitals, is Uttar Pradesh
+_UP = re.compile(r"\bU\.\s?P\.|\bUP\b(?!-)")
+
+
+def _expand_up(title: str) -> str:
+    title = title or ""
+    return _UP.sub("Uttar Pradesh", title) if re.search(r"[a-z]", title) else title
+
+
 class Tagger:
     def __init__(self, parties=(), mps=(), donors=(), states=CANONICAL_STATES, rs=(), mlas=()):
         """parties: ids; mps: (id, name); donors: (id, name); states: canonical names;
@@ -82,7 +91,9 @@ class Tagger:
         for state in states:
             self._add(state.lower(), ("state", state, state))
         for alias, state in STATE_ALIASES.items():
-            if state in states:
+            if state is None:
+                self._add(alias, None)
+            elif state in states:
                 self._add(alias, ("state", state, state))
 
         alternatives = [(len(p), re.escape(p)) for p in self.exact]
@@ -124,7 +135,7 @@ class Tagger:
     def tag(self, title: str) -> list[tuple[str, str, str]]:
         if not self.pattern:
             return []
-        text, found, pos = normalise(title), [], 0
+        text, found, pos = normalise(_expand_up(title)), [], 0
         while m := self.pattern.search(text, pos):
             found.extend(self._entities(m.group(1)))
             pos = m.end()

@@ -35,10 +35,12 @@ PARTY_ALIASES = {
     "nationalist congress party": None, "nationalist congress": None,   # two parties since the 2023 split
     "kerala congress": None, "kerala congress m": "KC(M)",   # several rival Kerala Congress parties
     "tamil maanila congress": None,
+    "us congress": None, "u s congress": None, "american congress": None,   # the United States legislature
     "cpi m": "CPI(M)", "cpm": "CPI(M)",
     "iuml": "IUML", "indian union muslim league": "IUML",
     "jana sena": "JSP", "janasena": "JSP",
     "inld": "INLD",
+    "tvk": "Tamilaga Vettri Kazhagam", "tamilaga vettri kazhagam": "Tamilaga Vettri Kazhagam",
 
     # Hindi and Marathi (Devanagari)
     "भाजप*": "BJP", "बीजेपी*": "BJP", "भारतीय जनता पार्टी*": "BJP", "भारतीय जनता पक्ष*": "BJP",
@@ -131,8 +133,13 @@ RS_ALIASES = {
     "ramdas athawale": "Ramdas Bandu Athawale", "रामदास आठवले*": "Ramdas Bandu Athawale",
 }
 
-# States in Indian languages (English names come from the canonical list)
+# States in Indian languages, and English short forms (full English names come from the canonical list). `None`:
+# recognised but not the state. "UP" is handled in the tagger, because only its capitals tell it from the word "up".
 STATE_ALIASES = {
+    "bengal": "West Bengal", "bay of bengal": None, "bengal tiger": None, "bengal tigers": None, "east bengal": None,
+    "j k": "Jammu and Kashmir", "jammu kashmir": "Jammu and Kashmir", "kashmir": "Jammu and Kashmir",
+    "pakistan occupied kashmir": None, "azad kashmir": None, "pakistan administered kashmir": None,
+    "tamilnadu": "Tamil Nadu",
     "keralam": "Kerala",   # Kerala's official name since 2026
     # Hindi / Marathi
     "उत्तर प्रदेश*": "Uttar Pradesh", "यूपी": "Uttar Pradesh", "महाराष्ट्र*": "Maharashtra", "बिहार*": "Bihar",
