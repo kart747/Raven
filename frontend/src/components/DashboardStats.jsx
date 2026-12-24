@@ -72,7 +72,7 @@ export default function DashboardStats({ stats, loading, error, onRetry, onOpenD
         <Figure value={formatCrore(stats.total_funding, 0)} label={t('fig.bonds')} source={t('fig.bonds.src')} />
         <Figure value={num(stats.total_donations_count)} label={t('fig.count')} source={t('fig.count.src')} />
         <Figure value={num(stats.total_donors_count)} label={t('fig.purchasers')} source={t('fig.purchasers.src')} />
-        <Figure value={num(stats.total_candidates_count)} label={t('fig.affidavits')} source="MyNeta / ADR · Apr–Jun 2024 election" />
+        <Figure value={formatCrore(stats.undisclosed_purchaser_amount, 0)} label={t('fig.undisclosed')} source={t('fig.undisclosed.src')} />
       </section>
 
       {facts}

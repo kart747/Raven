@@ -111,6 +111,7 @@ class DashboardStats(BaseModel):
     total_donations_count: int
     total_donors_count: int
     total_candidates_count: int
+    undisclosed_purchaser_amount: float = 0.0
     party_shares: List[PartyShare]
     sector_shares: List[SectorShare]
     yearly_trends: List[YearlyStats]

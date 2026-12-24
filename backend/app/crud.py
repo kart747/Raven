@@ -195,8 +195,13 @@ def get_dashboard_stats(db: Session, year: int = None):
     donors_query = db.query(models.Donation.donor_id).distinct()
     if year:
         donors_query = donors_query.filter(models.Donation.year == year)
-    total_donors_count = donors_query.count()
+    total_donors_count = donors_query.join(models.Donor, models.Donor.id == models.Donation.donor_id)\
+        .filter(models.Donor.name != "UNKNOWN DONOR").count()   # bonds with no disclosed purchaser are not a purchaser
     
+    undisclosed_purchaser_amount = donations_query.order_by(None).join(models.Donor, models.Donor.id == models.Donation.donor_id)\
+        .filter(models.Donor.name == "UNKNOWN DONOR")\
+        .with_entities(func.coalesce(func.sum(models.Donation.amount), 0.0)).scalar()
+
     total_candidates_count = db.query(models.Candidate).filter(models.Candidate.election == "Lok Sabha 2024").count()
     
     # Party Shares
@@ -275,6 +280,7 @@ def get_dashboard_stats(db: Session, year: int = None):
         "total_donations_count": total_donations_count,
         "total_donors_count": total_donors_count,
         "total_candidates_count": total_candidates_count,
+        "undisclosed_purchaser_amount": undisclosed_purchaser_amount,
         "party_shares": party_shares,
         "sector_shares": sector_shares,
         "yearly_trends": yearly_trends,

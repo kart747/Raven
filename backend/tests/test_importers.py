@@ -1040,3 +1040,22 @@ def test_party_tied_publications_are_never_counted_as_reporting():
     from app.live.sources import SOURCES
     tied = {s.key for s in SOURCES if s.genre == "party"}
     assert {"organiser", "national-herald", "sakshi"} <= tied
+
+
+def test_bonds_without_a_disclosed_purchaser_are_not_counted_as_a_purchaser():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import models
+    from app.crud import get_dashboard_stats
+    from app.database import Base
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    db.add(models.Party(id="P", name="P"))
+    db.add_all([models.Donor(id=1, name="ACME LIMITED", industry="Unknown"), models.Donor(id=2, name="UNKNOWN DONOR", industry="Unknown")])
+    for donor, amount in ((1, 100.0), (2, 40.0)):
+        db.add(models.Donation(party_id="P", donor_id=donor, amount=amount, date="2023-01-01", year=2023,
+                               funding_type="Electoral Bond", source_name="s", source_url="u"))
+    db.commit()
+    stats = get_dashboard_stats(db)
+    assert (stats["total_funding"], stats["total_donors_count"], stats["undisclosed_purchaser_amount"]) == (140.0, 1, 40.0)
