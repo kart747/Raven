@@ -61,6 +61,9 @@ function Asker({ person, kind, onOpenEntity }) {
   return <button onClick={() => onOpenEntity({ kind, ref })} className="link">{person.name}</button>;
 }
 
+/** The calendar gives a session's whole list of sitting days, so while it is on some are still to come. */
+const sittings = (s) => (s?.sitting_days ? `, ${s.sitting_days} sittings${s.sitting_now ? ' planned' : ''}` : '');
+
 /** The latest session of each house, read from sansad.in: when it sat, what was asked and which bills moved. */
 export default function LatestInParliament({ onOpenEntity, onShowBills }) {
   const { data, isLoading, isError, refetch } = useParliamentLatest();
@@ -111,8 +114,8 @@ export default function LatestInParliament({ onOpenEntity, onShowBills }) {
         </>} />
 
       <section aria-label="Latest session figures" className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-y border-rule lg:divide-x divide-rule">
-        <Figure value={ls ? num(ls.questions) : '—'} label={`Questions in the Lok Sabha${ls?.session.sitting_days ? `, ${ls.session.sitting_days} sittings` : ''}`} />
-        <Figure value={rs ? num(rs.questions) : '—'} label={`Questions in the Rajya Sabha${rs?.session.sitting_days ? `, ${rs.session.sitting_days} sittings` : ''}`} />
+        <Figure value={ls ? num(ls.questions) : '—'} label={`Questions in the Lok Sabha${sittings(ls?.session)}`} />
+        <Figure value={rs ? num(rs.questions) : '—'} label={`Questions in the Rajya Sabha${sittings(rs?.session)}`} />
         <Figure value={num(bills?.introduced_government.length ?? 0)} label="Government bills introduced" />
         <Figure value={num(bills?.became_law.length ?? 0)} label={`Bills that became law since ${day(bills?.from, { year: false })}`} />
       </section>
