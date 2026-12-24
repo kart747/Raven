@@ -52,7 +52,7 @@ export default function SectionTeasers({ setHash }) {
         </Card>
         <Card title="Candidates and MLAs" value={bonds && num(bonds.total_candidates_count)} label="Lok Sabha 2024 candidate affidavits"
           covers={covers('mlas')} onOpen={() => setHash({ tab: 'candidates' })} cta="Search affidavits">
-          <p className="text-[13px] text-muted">Declared criminal cases, assets, liabilities and education for every candidate, and for sitting MLAs in 31 assemblies.</p>
+          <p className="text-[13px] text-muted">Declared criminal cases, assets, liabilities and education for every candidate, and for the MLAs elected in 31 assemblies.</p>
         </Card>
         <Card title="NGO foreign funding" value={ngos && formatCrore(ngos.total_funding, 0)} label={ngos && `declared by ${num(ngos.total_ngos_count)} NGOs`}
           covers={covers('fcra')} onOpen={() => setHash({ tab: 'ngos' })} cta="Follow foreign funds">

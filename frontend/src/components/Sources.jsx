@@ -27,7 +27,7 @@ const SOURCES = [
   {
     name: 'Candidate affidavits',
     source: ['MyNeta, Association for Democratic Reforms', 'https://myneta.info/'],
-    covers: 'Every Lok Sabha 2024 candidate and every sitting MLA from each state’s latest assembly election: declared assets, liabilities, pending criminal cases and education.',
+    covers: 'Every Lok Sabha 2024 candidate and every MLA elected in each state’s latest assembly election: declared assets, liabilities, pending criminal cases and education.',
     loaded: 'Read from MyNeta’s pages with rate-limited requests that honour robots.txt; pages are cached locally.',
     licence: 'Attribution to MyNeta / ADR',
     gaps: 'Figures are self-declared in nomination papers. “Cases” are pending cases the candidate declared, not convictions. Lok Sabha results are read per constituency and assembly totals are checked against MyNeta’s own counts, because its paginated lists drop rows.',

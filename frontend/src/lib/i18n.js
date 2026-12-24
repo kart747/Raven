@@ -45,7 +45,7 @@ const STRINGS = {
     'state.tab.parl': 'Parliament',
     'state.tab.news': 'News',
     'state.empty.title': 'Click a state on the map',
-    'state.empty.body': "Shows that state's Lok Sabha candidates, sitting MLAs, NGO foreign contributions, and MPs' parliamentary activity.",
+    'state.empty.body': "Shows that state's Lok Sabha candidates, MLAs elected in its latest assembly election, NGO foreign contributions, and MPs' parliamentary activity.",
     'search.placeholder': 'Search parties, companies, candidates, MLAs, NGOs, MPs, questions...',
     'search.hint': 'Type at least two letters. Purchasers also match the raw SBI spellings.',
     'footer.data': 'Data: SBI/ECI, ADR/MyNeta, MHA FCRA returns, Lok Sabha (via Vonter), PIB',

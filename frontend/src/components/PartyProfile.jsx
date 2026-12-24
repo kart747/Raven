@@ -22,7 +22,7 @@ export default function PartyProfile({ partyId, onClose, onOpenDonor, onOpenCand
         <SheetFigures items={[
           { label: 'Electoral bonds received', value: p.bonds.total ? formatCrore(p.bonds.total, 0) : '—', sub: p.bonds.count ? `${p.bonds.count.toLocaleString('en-IN')} bonds` : 'None recorded' },
           { label: 'Lok Sabha 2024 seats won', value: p.lok_sabha_2024.winners, sub: `of ${p.lok_sabha_2024.candidates} candidates` },
-          { label: 'Sitting MLAs', value: p.assemblies.mlas.toLocaleString('en-IN'), sub: `${p.assemblies.by_state.length} assemblies` },
+          { label: 'MLAs elected', value: p.assemblies.mlas.toLocaleString('en-IN'), sub: `${p.assemblies.by_state.length} assemblies` },
           { label: 'Rajya Sabha members', value: p.rajya_sabha.members, sub: p.parliament.avg_attendance_pct != null
             ? `Lok Sabha MPs' attendance ${p.parliament.avg_attendance_pct}% (${attendanceBase(p.parliament.mps_with_attendance, p.parliament.mps_with_activity_data)})`
             : p.parliament.mps_with_activity_data > 0
@@ -70,7 +70,7 @@ export default function PartyProfile({ partyId, onClose, onOpenDonor, onOpenCand
             )}
           </SheetSection>
           <SheetSection title="MLAs by assembly"
-            note={`${share(p.assemblies.mlas_declaring_cases, p.assemblies.mlas)} of the party's sitting MLAs declared pending criminal cases.`}>
+            note={`${share(p.assemblies.mlas_declaring_cases, p.assemblies.mlas)} of the party's MLAs elected in the latest assembly elections declared pending criminal cases.`}>
             {p.assemblies.by_state.length === 0 ? <p className="text-[13px] text-muted">None.</p> : (
               <div className="max-h-72 overflow-y-auto pr-1">
                 {p.assemblies.by_state.map((st) => (

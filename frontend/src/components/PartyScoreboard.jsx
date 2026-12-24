@@ -14,7 +14,7 @@ const COLUMNS = [
   { key: 'ls_candidates', label: 'LS 2024 candidates' },
   { key: 'ls_candidates_with_cases_pct', label: 'Candidates declaring cases', fmt: (v) => (v == null ? '—' : `${v}%`) },
   { key: 'avg_mp_assets', label: 'Avg MP assets', fmt: (v) => (v ? formatCrore(v, 1) : '—') },
-  { key: 'mlas', label: 'Sitting MLAs' },
+  { key: 'mlas', label: 'MLAs elected' },
   { key: 'mlas_with_cases_pct', label: 'MLAs declaring cases', fmt: (v) => (v == null ? '—' : `${v}%`) },
 ];
 
@@ -40,7 +40,7 @@ export default function PartyScoreboard({ onOpenParty }) {
       <PanelHeader
         title="Parties"
         description={<>
-          Money in (electoral bonds encashed April 2019 – January 2024) next to representation (2024 Lok Sabha, Rajya Sabha, sitting
+          Money in (electoral bonds encashed April 2019 – January 2024) next to representation (2024 Lok Sabha, Rajya Sabha, elected
           MLAs) and self-declared affidavits. “Declaring cases” means pending criminal cases declared, not convictions.
           Post-split factions are separate parties. Select a party for its profile.
         </>}

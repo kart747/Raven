@@ -44,7 +44,7 @@ export function CandidatesPanel({ state, summary, house = 'Lok Sabha', noun = 'C
         {isLoading ? <Loading /> : isError ? <Failed /> : (
           <div className={LIST}>
             {rows.length === 0 ? (
-              <div className="text-center text-[13px] text-muted py-4">No {noun.toLowerCase()} imported for this state (source: MyNeta).</div>
+              <div className="text-center text-[13px] text-muted py-4">No {noun === "Candidates" ? "candidates" : noun} imported for this state (source: MyNeta).</div>
             ) : rows.map((c) => (
               <button key={c.id} onClick={() => onOpenCandidate?.(c.id)} className={`${ROW} w-full text-left group`}>
                 <div>

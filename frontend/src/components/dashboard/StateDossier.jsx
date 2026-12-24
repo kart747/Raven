@@ -40,7 +40,7 @@ export default function StateDossier({ state, candidateSummary, onOpenMp, onOpen
 
       {state ? (
         tab === 'candidates' ? <CandidatesPanel state={state} summary={candidateSummary} onOpenCandidate={onOpenCandidate} />
-          : tab === 'mlas' ? <CandidatesPanel state={state} summary={mlaSummary[state]} house="Vidhan Sabha" noun="Sitting MLAs" onOpenCandidate={onOpenCandidate} />
+          : tab === 'mlas' ? <CandidatesPanel state={state} summary={mlaSummary[state]} house="Vidhan Sabha" noun="MLAs elected" onOpenCandidate={onOpenCandidate} />
           : tab === 'ngos' ? <NgoPanel state={state} />
             : tab === 'news' ? <InTheNews kind="state" refId={state} title="Latest headlines" />
               : <LegislativePanel state={state} onOpenMp={onOpenMp} onOpenRs={onOpenRs} />

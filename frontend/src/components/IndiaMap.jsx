@@ -35,7 +35,7 @@ function buildMetrics({ lsSummary = {}, vsSummary = {}, ngoTotals = {}, news = {
       detail: (st) => `${lsSummary[st]?.candidates_with_cases || 0} of ${lsSummary[st]?.candidate_count || 0} candidates`,
     },
     {
-      id: 'mla_cases', label: 'MLAs with cases', note: 'Share of sitting MLAs declaring pending criminal cases',
+      id: 'mla_cases', label: 'MLAs with cases', note: 'Share of MLAs elected in the latest assembly election declaring pending criminal cases',
       value: (st) => share(vsSummary[st]), format: percent,
       detail: (st) => `${vsSummary[st]?.candidates_with_cases || 0} of ${vsSummary[st]?.candidate_count || 0} MLAs`,
     },

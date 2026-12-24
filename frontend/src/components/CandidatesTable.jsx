@@ -13,7 +13,7 @@ const VIEWS = [
   { id: 'ls', label: 'Lok Sabha 2024 candidates', params: { house: 'Lok Sabha', election: 'Lok Sabha 2024' } },
   { id: 'mp', label: 'Winners (MPs)', params: { house: 'Lok Sabha', election: 'Lok Sabha 2024', winners_only: true } },
   { id: 'bye', label: 'By-elections', params: { house: 'Lok Sabha', election_prefix: 'Lok Sabha by-election' } },
-  { id: 'mla', label: 'Sitting MLAs', params: { house: 'Vidhan Sabha' } },
+  { id: 'mla', label: 'MLAs (latest election)', params: { house: 'Vidhan Sabha' } },
 ];
 
 export default function CandidatesTable({ initialFilterState, onOpenCandidate }) {
