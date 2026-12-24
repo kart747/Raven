@@ -39,6 +39,14 @@ PARTIES_MASTER: dict[str, str] = {
     "UPPL":   "United Peoples Party (Liberal)",
     "KC":     "Kerala Congress",
     "KC(M)":  "Kerala Congress (M)",
+    "AJSU":   "AJSU Party",
+    "ADAL":   "Apna Dal (Soneylal)",
+    "BAP":    "Bharat Adivasi Party",
+    "HAMS":   "Hindustani Awam Morcha (Secular)",
+    "MDMK":   "Marumalarchi Dravida Munnetra Kazhagam",
+    "RLP":    "Rashtriya Loktantrik Party",
+    "VCK":    "Viduthalai Chiruthaigal Katchi",
+    "VPP":    "Voice of the People Party",
 }
 
 # One party under several labels: MyNeta spells some names differently from one election to the next, and sansad.in
@@ -57,6 +65,21 @@ SAME_PARTY: dict[str, str] = {
     "United Peoples Party, Liberal": "UPPL",
     "Kerala Congress": "KC",
     "Kerala Congress (M)": "KC(M)",
+    "AJSU Party": "AJSU",
+    "Apna Dal (Soneylal)": "ADAL",
+    "Bharat Adivasi Party": "BAP",
+    "Hindustani Awam Morcha (Secular)": "HAMS",
+    "Marumalarchi Dravida Munnetra Kazhagam": "MDMK",
+    "Rashtriya Loktantrik Party": "RLP",
+    "Viduthalai Chiruthaigal Katchi": "VCK",
+    "Voice of the People Party": "VPP",
+    "All India Majlis-E-Ittehadul Muslimeen": "AIMIM",
+    "Janasena Party": "JSP",
+    "Revolutionary Socialist Party": "RSP",
+    "Shiv Sena": "SHS",
+    "SSUBT": "SS(UBT)",
+    "Sikkim Democratic Front": "SDF",
+    "Sikkim Krantikari Morcha": "SKM",
 }
 
 # Party account names as they appear in the SBI/ECI redemption disclosure -> party ID.
