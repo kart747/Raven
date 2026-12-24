@@ -11,7 +11,7 @@ const ROLE = { mp: 'Lok Sabha MP', rs: 'Rajya Sabha', mla: 'MLA' };
 /** Whether the front page's news is live: headlines arrive as Raven collects them, and when it last refreshed. */
 export function LiveStatus() {
   const { connected, updatedAt } = useLiveUpdates();
-  const { dataUpdatedAt } = useLiveStories({ hours: 12, limit: 6 });
+  const { dataUpdatedAt } = useLiveStories({ hours: 12, limit: 9 });
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
   const last = Math.max(updatedAt || 0, dataUpdatedAt || 0);
@@ -36,7 +36,7 @@ function Byline({ story }) {
 
 /** The stories most publishers are carrying right now, as a front page lead plus a column of the next ones. */
 function Stories({ onOpenLive }) {
-  const { data, isLoading, isError, refetch } = useLiveStories({ hours: 12, limit: 6 });
+  const { data, isLoading, isError, refetch } = useLiveStories({ hours: 12, limit: 9 });
   const stories = data?.stories || [];
   if (isLoading) {
     return (
@@ -69,7 +69,7 @@ function Stories({ onOpenLive }) {
         )}
       </article>
       <div className="mt-6 grid sm:grid-cols-2 gap-x-8 border-t border-rule">
-        {rest.slice(0, 4).map((s) => (
+        {rest.slice(0, 8).map((s) => (
           <article key={s.lead.id} className="py-4 border-b border-rule">
             <a href={s.lead.url} target="_blank" rel="noopener noreferrer" lang={s.lead.language}
               className="font-serif text-[17px] leading-snug font-semibold text-ink hover:underline">{s.lead.title}</a>
@@ -134,7 +134,7 @@ function Named({ onOpenEntity }) {
               <h3 className="mt-4 text-[14px] font-semibold text-ink-2">Politicians</h3>
               <NameList rows={politicians} onOpenEntity={onOpenEntity}
                 empty="No MP or MLA is named in two or more headlines yet today." />
-              <h3 className="mt-5 text-[14px] font-semibold text-ink-2">Beyond politics</h3>
+              <h3 className="mt-5 text-[14px] font-semibold text-ink-2">Also in the news</h3>
               <p className="text-[12px] text-faint">Anyone else two or more publishers named: opens their latest news.</p>
               <NameList rows={others} onOpenEntity={onOpenEntity}
                 empty="Nobody else is named by two or more publishers yet today." />
