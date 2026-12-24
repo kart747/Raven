@@ -41,6 +41,16 @@ def _expand_up(title: str) -> str:
     return _UP.sub("Uttar Pradesh", title) if re.search(r"[a-z]", title) else title
 
 
+def _initials_name(name: str) -> str | None:
+    """'D.K. Shivakumar' -> 'd k shivakumar'; None unless the name is two or more initials and one longer word."""
+    words = re.findall(r"[a-z]+", (name or "").lower())
+    surname = [w for w in words if w in name_tokens(name)]
+    letters = [w for w in words if len(w) == 1]
+    if len(surname) != 1 or len(letters) < 2 or len(surname[0]) < 4 or words[-1] != surname[0]:
+        return None
+    return " ".join(letters + surname)
+
+
 class Tagger:
     def __init__(self, parties=(), mps=(), donors=(), states=CANONICAL_STATES, rs=(), mlas=()):
         """parties: ids; mps: (id, name); donors: (id, name); states: canonical names;
@@ -68,6 +78,16 @@ class Tagger:
             tokens = [w for w in re.findall(r"[a-z]+", name.lower()) if w in name_tokens(name)]
             if len(tokens) >= 2 and counts[key(name)] == 1:
                 self._add(" ".join(tokens), (kind, str(member_id), name))
+        # "D K Shivakumar", "T R Baalu": headlines use the initials as part of the name. Two or more initials and a surname,
+        # shared with no other member (an MLA who is also in Parliament counts once, as the member of Parliament)
+        short = {}
+        for kind, member_id, name, _ in members:
+            if phrase := _initials_name(name):
+                short.setdefault(phrase, []).append((kind, str(member_id), name))
+        for phrase, hits in short.items():
+            if len(hits) == 1:
+                self._add(phrase, hits[0])
+                self._add(phrase.replace(" ", "", phrase.count(" ") - 1), hits[0])   # "dk shivakumar"
         by_name = {n: i for i, n in mps}
         for alias, name in MP_ALIASES.items():
             if name in by_name:

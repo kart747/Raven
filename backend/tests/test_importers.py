@@ -1059,3 +1059,14 @@ def test_bonds_without_a_disclosed_purchaser_are_not_counted_as_a_purchaser():
     db.commit()
     stats = get_dashboard_stats(db)
     assert (stats["total_funding"], stats["total_donors_count"], stats["undisclosed_purchaser_amount"]) == (140.0, 1, 40.0)
+
+
+def test_live_tagger_matches_members_known_by_two_initials_and_a_surname():
+    from app.live.tagger import Tagger
+    t = Tagger(mps=[(1, "T R Baalu"), (2, "Narendra Modi")],
+               mlas=[(7, "D K Shivakumar"), (8, "R. K. Singh"), (9, "R K Singh"), (10, "M Senthil")], states=[])
+    tags = lambda s: {(k, r) for k, r, _ in t.tag(s)}  # noqa: E731
+    assert tags("DK Shivakumar meets legislators") == tags("D.K. Shivakumar speaks") == {("mla", "7")}
+    assert tags("TR Baalu raises NEET in House") == {("mp", "1")}
+    assert tags("RK Singh joins") == set()                    # two members share it
+    assert tags("M Senthil wins") == tags("Shivakumar speaks") == set()     # one initial or a surname alone is not enough
