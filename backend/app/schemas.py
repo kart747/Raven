@@ -152,6 +152,7 @@ class NGODetailResponse(BaseModel):
     data_as_of: Optional[str] = None
     created_at: datetime
     donations: List[NGODonationResponse]
+    unusual_years: List[int] = []
     model_config = ConfigDict(from_attributes=True)
 
 class NGOSpike(BaseModel):
@@ -163,6 +164,7 @@ class NGOSpike(BaseModel):
     current_amount: float
     year: int
     percentage_increase: float
+    unusual: bool = False   # far above the NGO's other years: may be a typing error in the return
 
 class NGOTopShare(BaseModel):
     ngo_id: int
@@ -171,6 +173,7 @@ class NGOTopShare(BaseModel):
     state: str
     sector: str
     total_funding: float
+    unusual: bool = False
 
 class NGOStats(BaseModel):
     total_funding: float
@@ -183,6 +186,8 @@ class NGOStats(BaseModel):
     top_ngos: List[NGOTopShare]
     yearly_trends: List[YearlyStats]
     flagged_spikes: List[NGOSpike]
+    unusual_returns_count: int = 0
+    unusual_returns_amount: float = 0.0
 
 
 # --- Legislative Activity & Attendance Monitor ---

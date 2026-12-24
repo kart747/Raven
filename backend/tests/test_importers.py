@@ -1070,3 +1070,12 @@ def test_live_tagger_matches_members_known_by_two_initials_and_a_surname():
     assert tags("TR Baalu raises NEET in House") == {("mp", "1")}
     assert tags("RK Singh joins") == set()                    # two members share it
     assert tags("M Senthil wins") == tags("Shivakumar speaks") == set()     # one initial or a surname alone is not enough
+
+
+def test_ngo_returns_far_above_the_other_years_are_marked_unusual():
+    from app.crud import unusual_years
+    assert unusual_years({2016: 8.9e7, 2017: 943.3e7, 2018: 10.8e7, 2019: 9.3e7}) == {2017}
+    assert unusual_years({2016: 8.9e7, 2017: 60e7, 2018: 10.8e7}) == set()      # a real rise, not 30 times
+    assert unusual_years({2016: 1e5, 2017: 90e7}) == set()                      # one other year is not enough to compare
+    assert unusual_years({2016: 1e4, 2017: 5e6, 2018: 1e4}) == set()            # under Rs 1 crore
+    assert unusual_years({2016: 0, 2017: 90e7, 2018: None, 2019: 1e6}) == set() # nil years do not count

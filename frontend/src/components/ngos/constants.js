@@ -24,3 +24,6 @@ export const FISCAL_YEARS = [2016, 2017, 2018, 2019, 2020];
 export { INPUT } from '../ui/Panel';
 export const RESET_BTN =
   'px-3 py-2 rounded-lg border border-rule bg-surface text-[13px] text-muted hover:text-ink hover:border-rule-strong transition-colors';
+
+/** Shown beside a return the API marks unusual (crud.unusual_years). */
+export const UNUSUAL_NOTE = "at least 30 times this NGO's usual figure, so it may be a typing error in the return. Shown as declared.";

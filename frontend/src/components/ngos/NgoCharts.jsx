@@ -2,7 +2,7 @@ import { fiscalYear, formatCrore, num, pct } from '../../lib/format';
 import { BarRow } from '../DashboardStats';
 import ColumnChart from '../ui/ColumnChart';
 import { Panel, PanelHeader } from '../ui/Panel';
-import { FALLBACK_COLORS, SECTOR_COLORS } from './constants';
+import { FALLBACK_COLORS, SECTOR_COLORS, UNUSUAL_NOTE } from './constants';
 
 export default function NgoCharts({ stats, onOpenNgo }) {
   const yearly = stats.yearly_trends.map((y) => ({ label: fiscalYear(y.year), crores: y.total_amount / 1e7, amount: y.total_amount, count: y.donation_count }));
@@ -14,7 +14,7 @@ export default function NgoCharts({ stats, onOpenNgo }) {
         <PanelHeader size="md" title="Largest recipients" description="Foreign contributions declared across all five years. Select an NGO for its returns." />
         <div className="mt-4">
           {top.map((n) => (
-            <BarRow key={n.ngo_id} label={n.ngo_name} title={`${n.ngo_name} · ${n.state}`} value={n.total_funding} max={top[0].total_funding}
+            <BarRow key={n.ngo_id} label={n.unusual ? `${n.ngo_name} (check)` : n.ngo_name} title={`${n.ngo_name} · ${n.state}${n.unusual ? ` · ${UNUSUAL_NOTE}` : ''}`} value={n.total_funding} max={top[0].total_funding}
               colour="rgb(var(--c-ink-2) / 0.7)" display={<span className="text-ink font-semibold">{formatCrore(n.total_funding, 0)}</span>}
               onClick={() => onOpenNgo(n.ngo_id)} />
           ))}

@@ -1,3 +1,5 @@
+from statistics import median
+
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, or_
 from . import models, schemas
@@ -397,6 +399,18 @@ def get_ngo_donations(db: Session, ngo_id: int = None, year: int = None, search:
         })
     return formatted, total_count
 
+def unusual_years(by_year: dict) -> set:
+    """Years where a return is so far above the NGO's other years that it may be a typing error in the return (often a
+    lost decimal point: 943 crore between years of 9 to 11 crore). The figure stays as declared; Raven only labels it.
+    Needs Rs 1 crore or more, two other years with money, 30 times their median and 10 times the largest of them."""
+    found = set()
+    for year, amount in by_year.items():
+        others = [a for y, a in by_year.items() if y != year and a and a > 0]
+        if amount and amount >= 1e7 and len(others) >= 2 and amount >= 30 * median(others) and amount >= 10 * max(others):
+            found.add(year)
+    return found
+
+
 def get_ngo_stats(db: Session):
     total_funding = db.query(func.coalesce(func.sum(models.NGODonation.amount), 0.0)).scalar()
     total_ngos_count = db.query(models.NGO).count()
@@ -480,6 +494,10 @@ def get_ngo_stats(db: Session):
             ngo_details[ngo_id] = {"name": name, "fcra": fcra, "state": state}
         ngo_history[ngo_id][yr] = amt
 
+    unusual = {i: found for i, years in ngo_history.items() if (found := unusual_years(years))}
+    for ngo in top_ngos:
+        ngo["unusual"] = ngo["ngo_id"] in unusual
+
     flagged_spikes = []
     for ngo_id, years_dict in ngo_history.items():
         sorted_years = sorted(years_dict.keys())
@@ -506,7 +524,8 @@ def get_ngo_stats(db: Session):
                             "previous_amount": prev_amt,
                             "current_amount": curr_amt,
                             "year": curr_yr,
-                            "percentage_increase": pct
+                            "percentage_increase": pct,
+                            "unusual": curr_yr in unusual.get(ngo_id, ()),
                         })
 
     # Largest absolute increases first; percentages from small bases are not meaningful rankings
@@ -523,7 +542,9 @@ def get_ngo_stats(db: Session):
         "sector_shares": sector_shares,
         "top_ngos": top_ngos,
         "yearly_trends": yearly_trends,
-        "flagged_spikes": flagged_spikes
+        "flagged_spikes": flagged_spikes,
+        "unusual_returns_count": sum(len(years) for years in unusual.values()),
+        "unusual_returns_amount": sum(ngo_history[i][y] for i, years in unusual.items() for y in years),
     }
 
 

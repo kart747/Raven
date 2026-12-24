@@ -1,7 +1,7 @@
 import { fiscalYear, formatInr } from '../../lib/format';
 import { useNgos } from '../../lib/queries';
 import { Panel, PanelHeader } from '../ui/Panel';
-import { STATUS_COLORS } from './constants';
+import { STATUS_COLORS, UNUSUAL_NOTE } from './constants';
 
 /** Year-over-year jumps and, once loaded from official MHA lists, suspensions and cancellations. */
 export default function NgoAlerts({ stats, onOpenNgo }) {
@@ -23,7 +23,7 @@ export default function NgoAlerts({ stats, onOpenNgo }) {
               <li key={`${s.ngo_id}-${s.year}`} className="break-inside-avoid py-2.5 border-b border-rule flex items-start justify-between gap-3 text-[13px]">
                 <div className="min-w-0">
                   <button onClick={() => onOpenNgo(s.ngo_id)} className="text-left font-semibold text-ink hover:underline">{s.ngo_name}</button>
-                  <div className="text-[12px] text-faint">{s.state} · {fiscalYear(s.year - 1)} to {fiscalYear(s.year)}</div>
+                  <div className="text-[12px] text-faint">{s.state} · {fiscalYear(s.year - 1)} to {fiscalYear(s.year)}{s.unusual && <span className="text-muted" title={UNUSUAL_NOTE}> · check: may be a typing error</span>}</div>
                 </div>
                 <div className="text-right flex-shrink-0">
                   <div className="num text-ink-2 whitespace-nowrap">{formatInr(s.previous_amount)} → <span className="text-ink font-semibold">{formatInr(s.current_amount)}</span></div>

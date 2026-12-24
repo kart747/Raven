@@ -539,6 +539,7 @@ def read_ngo(ngo_id: int, db: Session = Depends(get_db)):
     ngo = crud.get_ngo_by_id(db, ngo_id=ngo_id)
     if not ngo:
         raise HTTPException(status_code=404, detail="NGO not found")
+    ngo.unusual_years = sorted(crud.unusual_years({d.year: d.amount for d in ngo.donations}))
     return ngo
 
 

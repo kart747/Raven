@@ -3,7 +3,7 @@ import { fiscalYear, formatCrore, formatInr } from '../../lib/format';
 import { useNgoDetail } from '../../lib/queries';
 import ProfileSheet, { SHEET_ROW, SheetFigures, SheetSection } from '../ui/ProfileSheet';
 import SourceNote from '../ui/SourceNote';
-import { STATUS_COLORS, statusLabel } from './constants';
+import { STATUS_COLORS, UNUSUAL_NOTE, statusLabel } from './constants';
 
 export default function NgoDetailModal({ ngoId, onClose }) {
   const { data: ngo, isLoading, isError, refetch } = useNgoDetail(ngoId);
@@ -37,6 +37,9 @@ export default function NgoDetailModal({ ngoId, onClose }) {
                 className="text-accent hover:text-ink flex-shrink-0"><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /></a>
             </div>
           ))}
+          {ngo.unusual_years?.length > 0 && (
+            <p className="mt-3 text-[13px] text-muted">Check {ngo.unusual_years.map(fiscalYear).join(', ')}: {UNUSUAL_NOTE}</p>
+          )}
         </SheetSection>
         <SourceNote ids={['fcra']} />
       </>}

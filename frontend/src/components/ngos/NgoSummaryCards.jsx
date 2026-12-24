@@ -29,6 +29,12 @@ export default function NgoSummaryCards({ stats }) {
           ? <Figure value={`${num(stats.suspended_ngos_count)} / ${num(stats.cancelled_ngos_count)}`} label="Suspended / cancelled (MHA lists)" />
           : <Figure value="5 years" label="FY2016-17 to FY2020-21" />}
       </section>
+      {stats.unusual_returns_count > 0 && (
+        <p className="mt-3 text-[13px] text-muted max-w-3xl">
+          {num(stats.unusual_returns_count)} returns worth {formatCrore(stats.unusual_returns_amount, 0)} are at least 30 times what
+          the same NGO usually declared, so they may be typing errors in the return. Raven keeps the declared figure and marks it “check”.
+        </p>
+      )}
       {verified === 0 && (
         <p className="mt-3 text-[12px] text-faint max-w-3xl">
           Registration status (active, suspended or cancelled) is not part of the returns data, so NGOs are shown as
