@@ -71,8 +71,10 @@ def build_context(db) -> str:
     recent_q = db.query(Q.ministry, func.count(Q.id)).filter(Q.lok_sabha == 18)\
         .group_by(Q.ministry).order_by(func.count(Q.id).desc()).limit(5).all()
 
-    bills, _ = crud.get_legislative_bills(db, limit=10)
-    bill_lines = [f"- {b['bill_title']} — {b['introduced_by']} ({b['current_status']})" for b in bills]
+    PB = models.ParliamentBill
+    newest = db.query(PB).filter(PB.introduced_on.isnot(None)).order_by(PB.introduced_on.desc(), PB.id.desc()).limit(10).all()
+    bill_lines = [f"- {b.title} — {b.bill_type or 'type not given'}, introduced in the {b.house} on {b.introduced_on} ({b.status})"
+                  for b in newest]
 
     return f"""ELECTORAL BONDS (encashed 12 Apr 2019 – 24 Jan 2024, matched to purchasers by bond number):
 - Bonds: {bond_count}, total {_crore(bond_total)}
@@ -95,7 +97,7 @@ ELECTED REPRESENTATIVES (MyNeta affidavits; "cases" = pending cases declared, no
 MOST-ASKED MINISTRIES IN THE 18th LOK SABHA (number of questions):
 {chr(10).join(f"- {m}: {n}" for m, n in recent_q) or "- none loaded"}
 
-RECENT PRIVATE MEMBER BILLS (18th Lok Sabha):
+NEWEST BILLS IN PARLIAMENT (sansad.in):
 {chr(10).join(bill_lines) or "- none loaded"}
 """
 
