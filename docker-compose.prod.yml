@@ -6,6 +6,7 @@
 services:
   db:
     image: postgres:16-alpine
+    shm_size: 256mb            # Docker gives 64 MB, too little for parallel queries and vacuum on the questions table
     environment:
       POSTGRES_DB: raven
       POSTGRES_USER: raven
