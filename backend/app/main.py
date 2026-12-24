@@ -376,7 +376,7 @@ def read_candidate_state_summary(
         func.coalesce(func.sum(models.Candidate.assets), 0.0),
         func.coalesce(func.sum(models.Candidate.criminal_cases), 0),
         func.sum(case((models.Candidate.criminal_cases > 0, 1), else_=0)),
-    ).filter(models.Candidate.house == house,
+    ).filter(models.Candidate.house == house, *([crud.ASSEMBLY_WINNERS] if house == "Vidhan Sabha" else []),
              *([models.Candidate.election == "Lok Sabha 2024"] if house == "Lok Sabha" else [])).group_by(models.Candidate.state).all()
     return {
         state: {
@@ -958,7 +958,7 @@ def read_insights(lang: str = Query("en", pattern="^(en|hi)$"), db: Session = De
                       "link": {"url": richest.source_url}})
 
     mla = db.query(C.state, func.count(C.id), func.sum(case((C.criminal_cases > 0, 1), else_=0)))\
-        .filter(C.house == "Vidhan Sabha").group_by(C.state).all()
+        .filter(crud.ASSEMBLY_WINNERS).group_by(C.state).all()
     if mla:
         n, k = sum(r[1] for r in mla), sum(int(r[2] or 0) for r in mla)
         state, sn, sk = max((r for r in mla if r[1] >= 20), key=lambda r: (r[2] or 0) / r[1], default=mla[0])
@@ -995,8 +995,8 @@ def read_insights(lang: str = Query("en", pattern="^(en|hi)$"), db: Session = De
                       "link": {"tab": "candidates"}})
 
     Q = models.ParliamentQuestion
-    top_min = db.query(Q.ministry, func.count(Q.id)).filter(Q.lok_sabha == 18, Q.ministry.isnot(None))\
-        .group_by(Q.ministry).order_by(desc(func.count(Q.id))).first()
+    top_min = db.query(Q.ministry, crud.QUESTIONS).filter(Q.lok_sabha == 18, Q.ministry.isnot(None))\
+        .group_by(Q.ministry).order_by(desc(crud.QUESTIONS)).first()
     if top_min:
         facts.append({"id": "questions_ministry", "kind": "parliament",
                       "text_hi": f"18वीं लोकसभा में अब तक सबसे अधिक प्रश्न {top_min[0]} से जुड़े रहे ({top_min[1]:,})।",
@@ -1124,7 +1124,7 @@ def read_party_scoreboard(min_seats: int = Query(1, ge=0), db: Session = Depends
         func.avg(case((C.is_winner.is_(True), C.assets), else_=None)),
     ).filter(C.election == "Lok Sabha 2024").group_by(C.party_id)}
     mla = {pid: (n, int(k or 0)) for pid, n, k in db.query(C.party_id, func.count(C.id), cases)
-           .filter(C.house == "Vidhan Sabha").group_by(C.party_id)}
+           .filter(crud.ASSEMBLY_WINNERS).group_by(C.party_id)}
     rs = dict(db.query(models.RajyaSabhaMember.party_id, func.count(models.RajyaSabhaMember.id))
               .filter(models.RajyaSabhaMember.party_id.isnot(None)).group_by(models.RajyaSabhaMember.party_id))
     names = dict(db.query(models.Party.id, models.Party.name))
@@ -1308,14 +1308,14 @@ def read_party_profile(party_id: str, db: Session = Depends(get_db)):
 
     mps = reps(C.election == "Lok Sabha 2024", C.is_winner.is_(True)).order_by(C.state, C.constituency).all()
     mla_by_state = db.query(C.state, C.election, func.count(C.id))\
-        .filter(C.party_id == party_id, C.house == "Vidhan Sabha")\
+        .filter(C.party_id == party_id, crud.ASSEMBLY_WINNERS)\
         .group_by(C.state, C.election).order_by(desc(func.count(C.id))).all()
     ls_count, ls_with_cases, ls_avg_assets = db.query(
         func.count(C.id), func.sum(case((C.criminal_cases > 0, 1), else_=0)), func.avg(C.assets),
     ).filter(C.party_id == party_id, C.election == "Lok Sabha 2024").one()
     mla_count, mla_with_cases = db.query(
         func.count(C.id), func.sum(case((C.criminal_cases > 0, 1), else_=0)),
-    ).filter(C.party_id == party_id, C.house == "Vidhan Sabha").one()
+    ).filter(C.party_id == party_id, crud.ASSEMBLY_WINNERS).one()
 
     attendance, mp_rows, attendance_rows = db.query(
         func.avg(models.MPActivity.attendance_pct), func.count(models.MPActivity.id),
@@ -1975,7 +1975,8 @@ def read_questions(
 def read_question_stats(lok_sabha: Optional[int] = Query(None, ge=15, le=18), db: Session = Depends(get_db)):
     Q = models.ParliamentQuestion
     flt = [Q.lok_sabha == lok_sabha] if lok_sabha else []
-    n = func.count(Q.id)
+    n = crud.QUESTIONS
+    asked = func.count(Q.id)   # one row per member who asked
     year = func.substr(Q.date, 1, 4)
     return {
         "total": db.query(n).filter(*flt).scalar(),
@@ -1985,7 +1986,7 @@ def read_question_stats(lok_sabha: Optional[int] = Query(None, ge=15, le=18), db
         "by_year": [{"year": y, "count": c} for y, c in
                     db.query(year, n).filter(*flt).group_by(year).order_by(year)],
         "top_askers": [{"representative": r, "count": c} for r, c in
-                       db.query(Q.representative, n).filter(*flt).group_by(Q.representative).order_by(desc(n)).limit(10)],
+                       db.query(Q.representative, asked).filter(*flt).group_by(Q.representative).order_by(desc(asked)).limit(10)],
         "purchasers_named": db.query(func.count(func.distinct(models.QuestionMention.donor_name))).scalar(),
     }
 
@@ -2279,7 +2280,7 @@ def read_data_quality(db: Session = Depends(get_db)):
     cand_no_state = db.query(func.count(models.Candidate.id)).filter(ls, models.Candidate.state == "Unknown").scalar()
     cand_states = db.query(func.count(func.distinct(models.Candidate.state))).filter(ls).scalar()
     ls_winners = db.query(func.count(models.Candidate.id)).filter(ls, models.Candidate.is_winner.is_(True)).scalar()
-    vs = models.Candidate.house == "Vidhan Sabha"
+    vs = crud.ASSEMBLY_WINNERS
     mlas = db.query(func.count(models.Candidate.id)).filter(vs).scalar()
     assemblies = db.query(func.count(func.distinct(models.Candidate.election))).filter(vs).scalar()
     mlas_with_cases = db.query(func.count(models.Candidate.id)).filter(vs, models.Candidate.criminal_cases > 0).scalar()
@@ -2353,9 +2354,10 @@ def read_data_quality(db: Session = Depends(get_db)):
         },
         {
             "id": "questions", "label": "Lok Sabha questions (15th-18th)",
-            "rows": db.query(func.count(models.ParliamentQuestion.id)).scalar(),
+            "rows": db.query(crud.QUESTIONS).scalar(),
             "last_loaded": last_loaded(models.ParliamentQuestion),
             "metrics": [
+                {"label": "Records, one per member who asked", "value": db.query(func.count(models.ParliamentQuestion.id)).scalar()},
                 {"label": "Date range", "value": " – ".join(d for d in db.query(
                     func.min(models.ParliamentQuestion.date), func.max(models.ParliamentQuestion.date)).one() if d) or "—"},
                 {"label": "Bond purchasers named in titles", "value": db.query(

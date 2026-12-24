@@ -1081,3 +1081,29 @@ def test_ngo_returns_far_above_the_other_years_are_marked_unusual():
     assert unusual_years({2016: 1e5, 2017: 90e7}) == set()                      # one other year is not enough to compare
     assert unusual_years({2016: 1e4, 2017: 5e6, 2018: 1e4}) == set()            # under Rs 1 crore
     assert unusual_years({2016: 0, 2017: 90e7, 2018: None, 2019: 1e6}) == set() # nil years do not count
+
+
+def test_joint_questions_count_once_and_by_elections_do_not_add_a_seat():
+    from sqlalchemy import create_engine, func
+    from sqlalchemy.orm import Session
+    from app import crud, models
+    engine = create_engine("sqlite://")
+    models.Base.metadata.create_all(engine)
+    Q, C = models.ParliamentQuestion, models.Candidate
+    with Session(engine) as db:
+        def ask(ls, who, title, number=None, kind="Unstarred"):
+            db.add(Q(lok_sabha=ls, date="2026-12-21", title=title, question_type=kind, ministry="Health",
+                     representative=who, official_url="u", source_url="s", question_number=number))
+        for who in ("A", "B", "C"):
+            ask(18, who, "Joint", 5)
+        ask(18, "A", "Joint", 6)
+        ask(18, "A", "Joint", 5, "Starred")
+        ask(16, "A", "Old joint")
+        ask(16, "B", "Old joint")
+        for seat in ("Koridang (St)", "Koridang (St) : Bye Election On 9-04-2026", "Pipra", "Pipra"):
+            db.add(C(name=seat, party_id="BJP", state="X", constituency=seat, year=2023, house="Vidhan Sabha",
+                     election="X 2023", is_winner=True, assets=0, liabilities=0, education="Graduate", source_name="s", source_url=f"u{seat}"))
+        db.flush()
+        assert db.query(crud.QUESTIONS).filter(Q.lok_sabha == 18).scalar() == 3
+        assert db.query(crud.QUESTIONS).filter(Q.lok_sabha == 16).scalar() == 1
+        assert db.query(func.count(C.id)).filter(crud.ASSEMBLY_WINNERS).scalar() == 3

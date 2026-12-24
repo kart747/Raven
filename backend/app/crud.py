@@ -1,8 +1,19 @@
 from statistics import median
 
 from sqlalchemy.orm import Session
-from sqlalchemy import func, desc, or_
+from sqlalchemy import String, and_, cast, func, desc, or_
 from . import models, schemas
+
+# Lok Sabha questions are stored once per member who asked, so a joint question has several rows. This counts the
+# questions themselves: by number where the source gives one (18th Lok Sabha), else by date, type, ministry and title.
+_Q = models.ParliamentQuestion
+QUESTIONS = func.count(func.distinct(
+    _Q.date + "|" + func.coalesce(_Q.question_type, "") + "|"
+    + func.coalesce(cast(_Q.question_number, String), func.coalesce(_Q.ministry, "") + "|" + _Q.title)))
+
+# Winners of the assembly election itself. MyNeta lists later by-election winners among them ("Koridang (St) : Bye
+# Election On 9-04-2026"), which would count that seat twice.
+ASSEMBLY_WINNERS = and_(models.Candidate.house == "Vidhan Sabha", ~models.Candidate.constituency.ilike("%bye election%"))
 
 # --- Parties ---
 def get_party(db: Session, party_id: str):

@@ -157,7 +157,7 @@ export default function QuestionsExplorer({ onOpenEntity }) {
         </table>
       </div>
 
-      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="questions" onChange={setOffset} fetching={isFetching && !isLoading} />
+      <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun={ls ? 'records, one per member who asked' : 'questions'} onChange={setOffset} fetching={isFetching && !isLoading} />
       <SourceNote ids={[ls ? 'questions' : 'rajya_sabha_questions']} />
     </Panel>
   );
