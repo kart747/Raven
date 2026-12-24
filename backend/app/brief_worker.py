@@ -15,6 +15,7 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 
 SOURCES = [
+    {"name": "Candidate affidavits (MyNeta / ADR)", "url": "https://myneta.info"},
     {"name": "SBI electoral bond disclosure (ECI, Mar 2024)", "url": "https://www.eci.gov.in/disclosure-of-electoral-bonds"},
     {"name": "FCRA annual returns (MHA)", "url": "https://fcraonline.nic.in"},
     {"name": "Press Information Bureau RSS", "url": "https://pib.gov.in"},
@@ -89,7 +90,7 @@ RECENT PIB PRESS RELEASES:
 
 ELECTED REPRESENTATIVES (MyNeta affidavits; "cases" = pending cases declared, not convictions):
 - Lok Sabha 2024 winners: {mp_count}, of whom {int(mp_cases or 0)} declared pending criminal cases
-- Sitting MLAs (latest assembly elections): {mla_count}, of whom {int(mla_cases or 0)} declared pending criminal cases
+- MLAs elected in each state's latest assembly election: {mla_count}, of whom {int(mla_cases or 0)} declared pending criminal cases
 
 MOST-ASKED MINISTRIES IN THE 18th LOK SABHA (number of questions):
 {chr(10).join(f"- {m}: {n}" for m, n in recent_q) or "- none loaded"}

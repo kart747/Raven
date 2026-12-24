@@ -366,7 +366,7 @@ def read_candidate_parties(
 @app.get("/api/v1/candidates/state-summary")
 @cached()
 def read_candidate_state_summary(
-    house: str = Query("Lok Sabha", description="'Lok Sabha' (all candidates) or 'Vidhan Sabha' (sitting MLAs)"),
+    house: str = Query("Lok Sabha", description="'Lok Sabha' (all candidates) or 'Vidhan Sabha' (winners of each state's latest assembly election)"),
     db: Session = Depends(get_db),
 ):
     """Per-state candidate totals for the map (computed in SQL)."""
@@ -964,7 +964,7 @@ def read_insights(lang: str = Query("en", pattern="^(en|hi)$"), db: Session = De
         facts.append({"id": "mla_cases", "kind": "candidates",
                       "text_hi": f"{pct(k, n)}% वर्तमान विधायकों ने लंबित आपराधिक मामले घोषित किए; सबसे अधिक अनुपात "
                                  f"{state} में है ({pct(int(sk or 0), sn)}%)।",
-                      "text": f"{pct(k, n)}% of sitting MLAs declared pending criminal cases; the highest share is in "
+                      "text": f"{pct(k, n)}% of MLAs elected in each state's latest assembly election declared pending criminal cases; the highest share is in "
                               f"{state} ({pct(int(sk or 0), sn)}%).",
                       "link": {"state": state}})
 
@@ -2333,7 +2333,7 @@ def read_data_quality(db: Session = Depends(get_db)):
             ],
         },
         {
-            "id": "mlas", "label": "Sitting MLAs (latest assembly elections)",
+            "id": "mlas", "label": "MLAs elected in each state's latest assembly election",
             "rows": mlas, "last_loaded": mla_loaded.isoformat() if mla_loaded else None,
             "metrics": [
                 {"label": "Assemblies covered", "value": f"{assemblies} of 31"},
@@ -2434,6 +2434,8 @@ def read_data_quality(db: Session = Depends(get_db)):
                 {"label": "Sources responding",
                  "value": f"{db.query(func.count(models.LiveSource.key)).filter(models.LiveSource.last_status.in_(['ok', 'not-modified'])).scalar()}"
                           f" of {db.query(func.count(models.LiveSource.key)).scalar()}"},
+                {"label": "Sources with a headline in the last 24 hours", "value": db.query(func.count(func.distinct(models.LiveItem.source_key)))
+                    .filter(models.LiveItem.published_at >= datetime.datetime.utcnow() - datetime.timedelta(hours=24)).scalar()},
                 {"label": "Headlines without a feed time", "value": db.query(func.count(models.LiveItem.id))
                     .filter(models.LiveItem.time_estimated.is_(True)).scalar()},
                 {"label": "Headlines naming a Raven entity", "value": db.query(func.count(func.distinct(models.LiveMention.item_id))).scalar()},
