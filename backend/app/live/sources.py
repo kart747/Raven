@@ -64,11 +64,13 @@ SOURCES = [
            "opinion", "https://www.hindustantimes.com", min_interval_minutes=30, genre="opinion"),
     Source("mint-opinion", "Mint: Opinion", "https://www.livemint.com/rss/opinion", "opinion", "https://www.livemint.com",
            min_interval_minutes=30, genre="opinion"),
-    # Publications tied to a party or its parent organisation, one from each side; labelled as such, never counted
+    # Publications tied to a party, its parent organisation or its leader's family; labelled as such, never counted
     Source("organiser", "Organiser (RSS weekly)", "https://organiser.org/feed/", "party", "https://organiser.org",
            min_interval_minutes=30, genre="party"),
     Source("national-herald", "National Herald (Congress-founded)", "https://www.nationalheraldindia.com/stories.rss",
            "party", "https://www.nationalheraldindia.com", min_interval_minutes=30, genre="party"),
+    Source("sakshi", "Sakshi (YSRCP leader's family)", "https://www.sakshi.com/rss.xml", "party", "https://www.sakshi.com",
+           language="te", genre="party"),
     # National news
     Source("thehindu-national", "The Hindu: National", "https://www.thehindu.com/news/national/feeder/default.rss", "national",
            "https://www.thehindu.com"),
@@ -150,7 +152,6 @@ SOURCES = [
     Source("dinamani", "Dinamani", "https://www.dinamani.com/stories.rss", "languages", "https://www.dinamani.com", language="ta"),
     Source("bbc-telugu", "BBC Telugu", "https://feeds.bbci.co.uk/telugu/rss.xml", "languages", "https://www.bbc.com/telugu",
            language="te"),
-    Source("sakshi", "Sakshi", "https://www.sakshi.com/rss.xml", "languages", "https://www.sakshi.com", language="te"),
     Source("prajavani", "Prajavani", "https://www.prajavani.net/stories.rss", "languages", "https://www.prajavani.net", language="kn"),
     Source("mathrubhumi", "Mathrubhumi", "https://www.mathrubhumi.com/rss", "languages", "https://www.mathrubhumi.com", language="ml"),
     # Open global news database (rate limit: one request per 5 seconds; we poll every 15 minutes)
