@@ -76,7 +76,7 @@ export default function BriefViewer() {
             )}
 
             <p className="text-[12px] text-faint">
-              Written by {citation.model || 'an AI model'} (via Groq) at temperature 0.2. Regenerated weekly from the loaded data.
+              Written by {citation.model || 'an AI model'} (via Groq) at temperature 0.2. Regenerated from the loaded data when it is refreshed.
             </p>
           </div>
         </div>
