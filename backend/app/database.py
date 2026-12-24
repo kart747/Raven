@@ -63,6 +63,8 @@ def _add_search_indexes():
         return
     from sqlalchemy import text
     with engine.begin() as conn:
+        # the API and the live worker start together; IF NOT EXISTS does not stop two sessions creating at once
+        conn.execute(text("SELECT pg_advisory_xact_lock(724611)"))
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
         for table, column in _TRGM_COLUMNS:
             conn.execute(text(
