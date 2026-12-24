@@ -193,10 +193,12 @@ export default function LatestInParliament({ onOpenEntity, onShowBills }) {
                       ))}
                     </div>
                   </div>
-                  <a href={q.official_url} target="_blank" rel="noopener noreferrer"
-                    className="shrink-0 inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
-                    Answer <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  </a>
+                  {q.official_url ? (
+                    <a href={q.official_url} target="_blank" rel="noopener noreferrer"
+                      className="shrink-0 inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
+                      Answer <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  ) : <span className="text-[12px] text-faint whitespace-nowrap" title="The source lists no document for this question">No link</span>}
                 </li>
               ))}
             </ul>

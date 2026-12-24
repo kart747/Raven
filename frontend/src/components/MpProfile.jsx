@@ -103,7 +103,7 @@ export default function MpProfile({ mpId, onClose, onOpenParty }) {
           <SheetSection title="Recent questions">
             <div className="max-h-72 overflow-y-auto pr-1">
               {m.recent_questions.map((q) => (
-                <a key={q.id} href={q.official_url} target="_blank" rel="noopener noreferrer" className={`${SHEET_ROW} group`}>
+                <a key={q.id} href={q.official_url || undefined} target="_blank" rel="noopener noreferrer" className={`${SHEET_ROW} group`}>
                   <span><span className="text-ink group-hover:underline">{q.title}</span> <span className="text-faint">· {q.ministry}</span></span>
                   <span className="num text-[12px] text-faint flex-shrink-0">{q.date}</span>
                 </a>

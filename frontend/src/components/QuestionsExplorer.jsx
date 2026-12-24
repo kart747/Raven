@@ -145,9 +145,11 @@ export default function QuestionsExplorer({ onOpenEntity }) {
                 <td className={`${TD} text-muted`}>{q.ministry}</td>
                 <td className={`${TD} text-ink-2`}>{q.representative}</td>
                 <td className={`${TD} text-right`}>
-                  <a href={q.official_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline whitespace-nowrap">
-                    Answer <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  </a>
+                  {q.official_url ? (
+                    <a href={q.official_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline whitespace-nowrap">
+                      Answer <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  ) : <span className="text-[12px] text-faint whitespace-nowrap" title="The source lists no document for this question">No link</span>}
                 </td>
               </tr>
             ))}

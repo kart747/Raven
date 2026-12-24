@@ -77,6 +77,12 @@ def find_mentions(titles: dict[int, str], donor_names: list[str]) -> list[tuple[
     return out
 
 
+def answer_url(link: str | None) -> str:
+    """The answer's web address, or "" where the dataset has a placeholder ('/mptrack/notfound', '#N/A')."""
+    link = (link or "").strip()
+    return link if link.startswith(("https://", "http://")) else ""
+
+
 def _rows(n: int):
     resp = requests.get(SOURCE.format(n=n), timeout=120)
     resp.raise_for_status()
@@ -95,7 +101,7 @@ def _rows(n: int):
             "question_type": (row.get("Type") or "").strip() or None,
             "ministry": ministry_name(row.get("Ministry or Category")),
             "representative": who,
-            "official_url": link,
+            "official_url": answer_url(link),
             "source_url": SOURCE.format(n=n),
         }
 

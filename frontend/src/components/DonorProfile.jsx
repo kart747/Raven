@@ -90,7 +90,7 @@ export default function DonorProfile({ donorId, onClose, onOpenParty }) {
           {p.questions_naming?.length ? (
             <div className="max-h-72 overflow-y-auto pr-1">
               {p.questions_naming.map((q) => (
-                <a key={q.id} href={q.official_url} target="_blank" rel="noopener noreferrer" className={`${SHEET_ROW} group flex-col !items-start gap-0.5`}>
+                <a key={q.id} href={q.official_url || undefined} target="_blank" rel="noopener noreferrer" className={`${SHEET_ROW} group flex-col !items-start gap-0.5`}>
                   <span className="text-ink group-hover:underline">{q.title}</span>
                   <span className="text-[12px] text-faint">{q.date} · {q.ministry} · {q.representative}</span>
                 </a>
