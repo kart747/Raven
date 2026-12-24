@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from . import crud, models, schemas
 from .brief_worker import generate_and_save_weekly_brief
 from .cache import cached
+from . import cache
 from .database import ensure_schema, get_db, SessionLocal
 from .pib_ingest import PIB_FEEDS, get_cached_pib_releases
 from .import_member_terms import career as member_career
@@ -109,6 +110,13 @@ def _refresh_legislative():
         db.close()
 
 
+def _warm_cache():
+    """The slowest first-page figures: at start-up, then hourly, so no visitor waits for whole-table scans."""
+    cache.warm([(read_insights, {"lang": "en"}), (read_question_stats, {"lok_sabha": None}),
+                (read_question_stats, {"lok_sabha": 18}), (read_ngos_stats, {}), (read_coverage, {}),
+                (read_parliament_latest, {}), (read_data_quality, {}), (read_rs_question_stats, {"lok_sabha": None})])
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     seed_db()
@@ -128,6 +136,9 @@ async def lifespan(app: FastAPI):
         scheduler.add_job(_refresh_legislative, "interval", days=7, id="legislative_refresh_job")
         scheduler.add_job(_refresh_parliament, "interval", days=1, id="parliament_refresh_job",
                           max_instances=1, coalesce=True)
+    if cache.DEFAULT_SECONDS > 0:
+        scheduler.add_job(_warm_cache, "interval", hours=1, id="warm_cache_job", max_instances=1, coalesce=True)
+        threading.Thread(target=_warm_cache, daemon=True).start()
     scheduler.start()
     yield
     scheduler.shutdown()

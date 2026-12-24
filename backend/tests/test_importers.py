@@ -1109,3 +1109,33 @@ def test_joint_questions_count_once_and_by_elections_do_not_add_a_seat():
         assert db.query(crud.QUESTIONS).filter(Q.lok_sabha == 18).scalar() == 3
         assert db.query(crud.QUESTIONS).filter(Q.lok_sabha == 16).scalar() == 1
         assert db.query(func.count(C.id)).filter(crud.ASSEMBLY_WINNERS).scalar() == 3
+
+
+def test_cache_returns_the_last_value_while_refreshing_in_the_background(monkeypatch):
+    import threading
+    import time
+    from app import cache
+    calls, done = [], threading.Event()
+
+    @cache.cached(100)
+    def figure(db=None):
+        calls.append(1)
+        if len(calls) > 1:
+            done.set()
+        return len(calls)
+    monkeypatch.setattr(cache, "DEFAULT_SECONDS", 600)
+    cache.clear()
+    assert figure() == figure() == 1
+    key = next(iter(cache._store))
+    cache._store[key] = (time.monotonic() - 200, 1)     # expired: still served, and refreshed behind the visitor
+    assert figure() == 1 and done.wait(5)
+    for _ in range(100):
+        if key not in cache._refreshing:
+            break
+        time.sleep(0.02)
+    assert figure() == 2
+    cache._store[key] = (time.monotonic() - 100 - cache.STALE_SECONDS - 1, 2)    # too old to show: worked out now
+    assert figure() == 3
+    cache.warm([(figure, {})])                          # recomputed even though the value is still fresh
+    assert figure() == 4
+    cache.clear()
