@@ -136,7 +136,7 @@ export default function App() {
       </header>
 
       <nav className="sticky top-0 z-50 bg-page/95 border-y border-rule" aria-label="Sections">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar">
           {TABS.map((id) => (
             <button
               key={id}

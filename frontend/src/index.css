@@ -214,3 +214,7 @@
 .recharts-rectangle:focus {
   outline: none;
 }
+
+/* The tab bar scrolls sideways on small screens without drawing a scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
