@@ -7,7 +7,7 @@ import EmbedButton from '../ui/EmbedButton';
 import SourceNote from '../ui/SourceNote';
 import { EmptyNote, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from '../ui/Panel';
 
-const LABEL_GAP = 13;   // px between label centres
+const LABEL_GAP = 14;   // px between nodes, and at least this between label centres, so each label stays beside its own bar
 const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Width of an element, kept up to date as it resizes. */
@@ -31,7 +31,7 @@ function Flows({ data, width, height, onOpen }) {
 
   const graph = useMemo(() => {
     if (width <= margin.left + margin.right + 40) return null;
-    return sankey().nodeWidth(8).nodePadding(8).iterations(32)
+    return sankey().nodeWidth(8).nodePadding(LABEL_GAP).iterations(32)
       .extent([[margin.left, 4], [width - margin.right, height - 4]])({
         nodes: data.nodes.map((n) => ({ ...n })),
         links: data.links.map((l) => ({ ...l })),
@@ -101,7 +101,7 @@ export default function BondFlows({ onOpenDonor, onOpenParty }) {
   const [ref, width] = useWidth();
   const { data, isLoading, isError, refetch } = useBondFlows(top);
   const open = (node) => (node.kind === 'purchaser' ? onOpenDonor(node.ref) : onOpenParty(node.ref));
-  const height = 120 + top * 26;
+  const height = 180 + top * 26;
 
   return (
     <Panel>
@@ -114,7 +114,7 @@ export default function BondFlows({ onOpenDonor, onOpenParty }) {
         </>}
         actions={<>
           <Segmented label="Number of purchasers" value={top} onChange={setTop} options={[10, 15, 25].map((n) => [n, `Top ${n}`])} />
-          <EmbedButton id="flows" height={620} />
+          <EmbedButton id="flows" height={680} />
         </>}
       />
       <div ref={ref} className="w-full mt-5" style={{ minHeight: height }}>
