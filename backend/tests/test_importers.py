@@ -1104,6 +1104,8 @@ def test_joint_questions_count_once_and_by_elections_do_not_add_a_seat():
             db.add(C(name=seat, party_id="BJP", state="X", constituency=seat, year=2023, house="Vidhan Sabha",
                      election="X 2023", is_winner=True, assets=0, liabilities=0, education="Graduate", source_name="s", source_url=f"u{seat}"))
         db.flush()
+        from app.questions import mark_counted
+        assert mark_counted(db) == 2 and mark_counted(db) == 0
         assert db.query(crud.QUESTIONS).filter(Q.lok_sabha == 18).scalar() == 3
         assert db.query(crud.QUESTIONS).filter(Q.lok_sabha == 16).scalar() == 1
         assert db.query(func.count(C.id)).filter(crud.ASSEMBLY_WINNERS).scalar() == 3

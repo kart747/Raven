@@ -226,6 +226,7 @@ class ParliamentQuestion(Base):
     source_url = Column(String, nullable=False)
     session_no = Column(Integer, nullable=True, index=True)       # session of that Lok Sabha (rows read from sansad.in)
     question_number = Column(Integer, nullable=True)              # (rows read from sansad.in)
+    counted = Column(Integer, nullable=True)                      # 1 on one row per question, else 0 (app/questions.py)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 

@@ -18,6 +18,7 @@ import requests
 
 from .database import SessionLocal, ensure_schema
 from .import_sansad import ministry_name
+from .questions import mark_counted
 from . import models
 
 SOURCE = "https://raw.githubusercontent.com/Vonter/india-representatives-activity/main/activity/Questions/Lok%20Sabha/{n}th.csv"
@@ -107,7 +108,8 @@ def _rows(n: int):
 
 
 def link_mentions(db) -> int:
-    """Rebuild question <-> bond purchaser mentions."""
+    """Rebuild question <-> bond purchaser mentions, and mark which rows count as a question."""
+    mark_counted(db)
     db.query(models.QuestionMention).delete(synchronize_session=False)
     donors = [n for (n,) in db.query(models.Donor.name)]
     titles = dict(db.query(models.ParliamentQuestion.id, models.ParliamentQuestion.title))

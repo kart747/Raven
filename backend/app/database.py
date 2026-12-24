@@ -32,6 +32,17 @@ def ensure_schema():
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
             index.create(bind=engine, checkfirst=True)
+    _mark_questions()
+
+
+def _mark_questions():
+    """Databases loaded before parliament_questions.counted existed: fill it in once."""
+    from sqlalchemy import text
+    from .questions import mark_counted
+    with SessionLocal() as db:
+        if engine.dialect.name == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(724612)"))   # the API and the live worker start together
+        mark_counted(db)
 
 
 def _add_missing_columns():
