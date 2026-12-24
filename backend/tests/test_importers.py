@@ -1010,3 +1010,33 @@ print("ok")
     backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     result = subprocess.run([sys.executable, "-c", script], cwd=backend, env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr[-3000:]
+
+
+def test_live_tagger_knows_common_state_short_forms_but_not_lookalikes():
+    from app.live.tagger import Tagger
+    t = Tagger(parties=["INC", "Tamilaga Vettri Kazhagam"],
+               states=["West Bengal", "Uttar Pradesh", "Jammu and Kashmir", "Tamil Nadu"])
+    tags = lambda s: {(k, r) for k, r, _ in t.tag(s)}  # noqa: E731
+    assert tags("Bengal SIR row deepens") == {("state", "West Bengal")}
+    assert tags("Cyclone forms over Bay of Bengal") == set()
+    assert tags("Bengal tiger spotted") == set()
+    assert tags("UP cabinet clears new policy") == tags("Police in U.P. arrest two") == {("state", "Uttar Pradesh")}
+    assert tags("Prices go up again") == tags("PRICES GO UP AGAIN") == set()      # the word, not the state
+    assert tags("J&K Assembly adjourned") == tags("Snowfall in Kashmir") == {("state", "Jammu and Kashmir")}
+    assert tags("Protests in Pakistan-occupied Kashmir") == tags("PoK unrest") == set()
+    assert tags("Tamilnadu rains") == {("state", "Tamil Nadu")}
+    assert tags("Vikram Misri meets US Congress delegation") == tags("U.S. Congress votes") == set()
+    assert tags("Congress slams Centre") == {("party", "INC")}
+    assert tags("TVK chief Vijay speaks") == {("party", "Tamilaga Vettri Kazhagam")}
+
+
+def test_question_link_placeholders_are_not_stored_as_links():
+    from app.import_questions import answer_url
+    assert answer_url("https://sansad.in/getFile/x.pdf") == "https://sansad.in/getFile/x.pdf"
+    assert answer_url("/mptrack/notfound") == answer_url("#N/A") == answer_url("") == ""
+
+
+def test_party_tied_publications_are_never_counted_as_reporting():
+    from app.live.sources import SOURCES
+    tied = {s.key for s in SOURCES if s.genre == "party"}
+    assert {"organiser", "national-herald", "sakshi"} <= tied
