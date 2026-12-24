@@ -87,6 +87,10 @@ SAME_PARTY: dict[str, str] = {
     "SSUBT": "SS(UBT)",
     "Sikkim Democratic Front": "SDF",
     "Sikkim Krantikari Morcha": "SKM",
+    "CPM": "CPI(M)",
+    "Mizo National Front": "MNF",
+    "Nationalist Democratic Progressive Party": "NDPP",
+    "United Democratic Party": "UDP",
 }
 
 # Party account names as they appear in the SBI/ECI redemption disclosure -> party ID.

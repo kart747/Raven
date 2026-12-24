@@ -24,6 +24,8 @@ def test_one_party_under_several_labels_gets_one_id():
     for label in ("Lok Janshakti Party(Ram Vilas)", "Lok Janshakti Party (Ram Vilas)"):
         assert _party_id(label, None, ids) == "LJPR"
     assert _party_id("Kerala Congress (M)", None, ids) == "KC(M)" != _party_id("Kerala Congress", None, ids)
+    # a full name on MyNeta is never filed as a second party beside the one Raven already lists
+    assert [n for pid, n in PARTIES_MASTER.items() if _party_id(n, None, ids) != pid] == []
 
 
 def test_party_lookup_ignores_spacing_and_case():
