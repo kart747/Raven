@@ -348,6 +348,7 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             results = [r for batch in pool.map(fetch_host, by_host.values()) for r in batch]
 
+        cutoff = now() - datetime.timedelta(days=RETENTION_DAYS)
         tagger = None
         for s, (status, items, etag, last_modified) in results:
             row = rows[s.key]
@@ -359,6 +360,9 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
             if ok:
                 row.last_ok_at = row.last_fetch_at
             added = 0
+            # A frozen feed keeps listing old items: storing them only for the clean-up below to delete them would count
+            # them as new on every poll
+            items = [i for i in items or [] if not i.get("published_at") or i["published_at"] >= cutoff]
             if items:
                 tagger = tagger or Tagger.from_db(db)
                 added = store(db, s, items, row.last_fetch_at, tagger)
@@ -366,7 +370,6 @@ def poll(force: bool = False, only: list[str] | None = None) -> dict:
             db.commit()
             report[s.key] = {"status": status, "new_items": added}
 
-        cutoff = now() - datetime.timedelta(days=RETENTION_DAYS)
         old = [i for (i,) in db.query(models.LiveItem.id).filter(models.LiveItem.published_at < cutoff)]
         if old:
             db.query(models.LiveMention).filter(models.LiveMention.item_id.in_(old)).delete(synchronize_session=False)
