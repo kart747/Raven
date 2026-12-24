@@ -1867,7 +1867,8 @@ def search_everything(
     )
     out["purchasers"] = {
         "total": donors.order_by(None).count(),
-        "items": [{"id": d.id, "name": d.name} for d in donors.order_by(models.Donor.name).limit(per_group)],
+        "items": [{"id": d.id, "name": d.name} for d in donors.outerjoin(models.Donation).group_by(models.Donor.id, models.Donor.name)
+                  .order_by(desc(func.coalesce(func.sum(models.Donation.amount), 0.0)), models.Donor.name).limit(per_group)],
     }
 
     cands = db.query(models.Candidate).filter(
