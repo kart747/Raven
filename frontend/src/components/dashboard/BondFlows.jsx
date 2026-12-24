@@ -7,6 +7,7 @@ import EmbedButton from '../ui/EmbedButton';
 import SourceNote from '../ui/SourceNote';
 import { EmptyNote, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from '../ui/Panel';
 
+const LABEL_GAP = 13;   // px between label centres
 const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Width of an element, kept up to date as it resizes. */
@@ -38,6 +39,16 @@ function Flows({ data, width, height, onOpen }) {
   }, [data, width, height, margin.left, margin.right]);
   if (!graph) return null;
 
+  // Small nodes sit closer together than a line of text: push their labels apart so none overlap
+  const labelY = {};
+  for (const kind of ['purchaser', 'party']) {
+    const side = graph.nodes.filter((n) => (n.kind === 'purchaser') === (kind === 'purchaser')).sort((a, b) => a.y0 - b.y0);
+    let last = -Infinity;
+    for (const n of side) { last = Math.max((n.y0 + n.y1) / 2, last + LABEL_GAP); labelY[n.index] = last; }
+    let next = height - 6 + LABEL_GAP;
+    for (const n of side.reverse()) { next = Math.min(labelY[n.index], next - LABEL_GAP); labelY[n.index] = next; }
+  }
+
   const link = sankeyLinkHorizontal();
   const show = (e, label, value) => {
     const box = e.currentTarget.ownerSVGElement.getBoundingClientRect();
@@ -62,7 +73,7 @@ function Flows({ data, width, height, onOpen }) {
               onMouseMove={(e) => show(e, n.name, n.value)} onMouseLeave={() => setHover(null)}>
               <rect x={n.x0} y={n.y0} width={n.x1 - n.x0} height={Math.max(1, n.y1 - n.y0)}
                 fill={purchaser ? 'rgb(var(--c-ink-2))' : partyColour(n.ref)} />
-              <text x={purchaser ? n.x0 - 6 : n.x1 + 6} y={(n.y0 + n.y1) / 2} dy="0.35em" textAnchor={purchaser ? 'end' : 'start'}
+              <text x={purchaser ? n.x0 - 6 : n.x1 + 6} y={labelY[n.index]} dy="0.35em" textAnchor={purchaser ? 'end' : 'start'}
                 fontSize="12" fill="rgb(var(--c-ink-2))" className="hover:underline">
                 {truncate(n.name, purchaser ? nameLength : 10)}
               </text>
