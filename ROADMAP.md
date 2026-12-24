@@ -29,14 +29,15 @@ Each item is one importer in `backend/app/` plus tests. See [CONTRIBUTING.md](CO
 | Dataset | Source | Why it matters |
 |---|---|---|
 | ~~State assembly MLAs~~ ✅ done (`ingest-assemblies`) | MyNeta | Sitting MLAs from all 31 assemblies |
-| ~~Rajya Sabha members~~ ✅ done (`ingest-rajya-sabha`, sansad.in) | Next: Rajya Sabha attendance and questions | Completes Parliament |
+| ~~Rajya Sabha members~~ ✅ done (`ingest-rajya-sabha`, sansad.in) | Next: Rajya Sabha attendance | Completes Parliament |
+| ~~Current Parliament straight from sansad.in~~ ✅ done (`ingest-parliament`) | Lok Sabha questions to the latest session, Rajya Sabha questions since 2009, bills since June 2024, session dates | Raven no longer waits for a third-party copy |
 | All assembly candidates (not only winners) | MyNeta (same importer, ~40k candidates, rate-limited) | Full picture of who stood, not only who won |
 | Election results since 1962 | TCPD Lok Dhaba (unreachable from our test environment; check licence); results.eci.gov.in only hosts current counts | Who won, margins, turnout, linked to candidates |
 | Electoral trust contributions | ECI annual electoral trust reports (PDFs on old.eci.gov.in, which disallows crawling, so this needs a manual-download importer) | The biggest post-bond funding channel |
 | Party contribution reports (Form 24A, >₹20,000) | ECI / party filings | Named donors outside the bond scheme |
 | MPLADS works | mplads.gov.in | What each MP spent their local-area fund on |
 | ~~Lok Sabha questions~~ ✅ done (`ingest-questions`, 2009 onwards) | Vonter / sansad.in | Who asked about which ministry, sector or company |
-| Rajya Sabha questions; full answer text | sansad.in PDFs | Search inside answers, not only titles |
+| Full answer text of questions; bills before 2024 | sansad.in PDFs and legislation API | Search inside answers, not only titles |
 | SEBI, CCI and ED orders and press releases | Regulator websites (SEBI's listing blocks automated access, so these go in via the sourced events CSV for now) | Structured, dated, sourced events for the purchaser timeline |
 
 ## Done since the first roadmap

@@ -81,18 +81,19 @@ export const useDonorProfile = (id) =>
 export const useDataQuality = () =>
   useQuery({ queryKey: ['data-quality'], queryFn: () => apiGet('/api/v1/data-quality') });
 
-export const useQuestions = (params) =>
+export const useQuestions = (params, { enabled = true } = {}) =>
   useQuery({
     queryKey: ['questions', params],
     queryFn: () => apiGet('/api/v1/questions', params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
-export const useQuestionStats = (lokSabha) =>
-  useQuery({ queryKey: ['question-stats', lokSabha], queryFn: () => apiGet('/api/v1/questions/stats', { lok_sabha: lokSabha }) });
+export const useQuestionStats = (lokSabha, { enabled = true } = {}) =>
+  useQuery({ queryKey: ['question-stats', lokSabha], queryFn: () => apiGet('/api/v1/questions/stats', { lok_sabha: lokSabha }), enabled });
 
-export const useQuestionMinistries = () =>
-  useQuery({ queryKey: ['question-ministries'], queryFn: () => apiGet('/api/v1/questions/ministries') });
+export const useQuestionMinistries = ({ enabled = true } = {}) =>
+  useQuery({ queryKey: ['question-ministries'], queryFn: () => apiGet('/api/v1/questions/ministries'), enabled });
 
 export const useSearch = (q) =>
   useQuery({
@@ -267,3 +268,27 @@ export const useMpActivity = (params) =>
 /** Each dataset's source, the period it covers (computed from the data) and when Raven last loaded it. */
 export const useCoverage = () =>
   useQuery({ queryKey: ['coverage'], queryFn: () => apiGet('/api/v1/coverage'), staleTime: 10 * 60 * 1000 });
+
+export const useParliamentLatest = () =>
+  useQuery({ queryKey: ['parliament-latest'], queryFn: () => apiGet('/api/v1/parliament/latest') });
+
+export const useBills = (params) =>
+  useQuery({ queryKey: ['bills', params], queryFn: () => apiGet('/api/v1/parliament/bills', params), placeholderData: keepPreviousData });
+
+export const useRsQuestions = (params, { enabled = true } = {}) =>
+  useQuery({
+    queryKey: ['rs-questions', params],
+    queryFn: () => apiGet('/api/v1/rajya-sabha/questions', params),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+export const useRsQuestionStats = (lokSabha, { enabled = true } = {}) =>
+  useQuery({
+    queryKey: ['rs-question-stats', lokSabha],
+    queryFn: () => apiGet('/api/v1/rajya-sabha/questions/stats', { lok_sabha: lokSabha }),
+    enabled,
+  });
+
+export const useRsQuestionMinistries = ({ enabled = true } = {}) =>
+  useQuery({ queryKey: ['rs-question-ministries'], queryFn: () => apiGet('/api/v1/rajya-sabha/questions/ministries'), enabled });

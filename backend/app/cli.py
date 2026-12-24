@@ -12,6 +12,7 @@ Data management commands. Run from backend/:
     python -m app.cli ingest-rajya-sabha     # sitting Rajya Sabha members (sansad.in)
     python -m app.cli ingest-member-terms  # Lok Sabha members, 15th-18th, for MP careers
     python -m app.cli ingest-questions     # Lok Sabha questions 2009-now, linked to bond purchasers
+    python -m app.cli ingest-parliament    # latest from sansad.in: both houses' questions, bills, session dates
     python -m app.cli ingest-events        # sourced events about purchasers (data/entity_events.csv)
     python -m app.cli brief                # regenerate the AI brief
     python -m app.cli live-poll            # fetch every live source once now
@@ -59,6 +60,11 @@ def ingest_assemblies():
 
 def ingest_questions():
     from .import_questions import run_import
+    print(json.dumps(run_import(), indent=2))
+
+
+def ingest_parliament():
+    from .import_sansad import run_import
     print(json.dumps(run_import(), indent=2))
 
 
@@ -171,6 +177,7 @@ COMMANDS = {
     "ingest-rajya-sabha": ingest_rajya_sabha,
     "ingest-events": ingest_events,
     "ingest-questions": ingest_questions,
+    "ingest-parliament": ingest_parliament,
     "brief": brief,
     "export-release": export_release,
     "build-seat-map": build_seat_map,
@@ -209,7 +216,7 @@ def main():
             parser.error(f"live-people --only takes members as mp:ID, rs:ID or mla:ID, not {', '.join(bad)}")
         live_people(args.only)
     elif args.command == "ingest-all":
-        for name in ("seed", "ingest-bonds", "ingest-fcra", "ingest-candidates", "ingest-assemblies", "ingest-asset-growth", "ingest-legislative", "ingest-member-terms", "ingest-rajya-sabha", "ingest-questions", "ingest-events", "brief"):
+        for name in ("seed", "ingest-bonds", "ingest-fcra", "ingest-candidates", "ingest-assemblies", "ingest-asset-growth", "ingest-legislative", "ingest-member-terms", "ingest-rajya-sabha", "ingest-questions", "ingest-parliament", "ingest-events", "brief"):
             print(f"\n=== {name} ===")
             COMMANDS[name]()
     else:

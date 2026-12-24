@@ -38,3 +38,9 @@ export const pct = (v) => (v == null ? '—' : `${v >= 10 || Number.isInteger(v)
 
 /** "1 case", "3 cases" */
 export const plural = (n, one, many = `${one}s`) => `${(n ?? 0).toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+
+/** '2026-08-13' -> '13 Aug 2026' (or '13 Aug' with { year: false }) */
+export const day = (iso, { year = true } = {}) => (iso
+  ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' })
+  : '—');

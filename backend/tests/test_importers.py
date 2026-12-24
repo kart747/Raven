@@ -209,7 +209,10 @@ paths = ["/api/v1/health", "/api/v1/coverage", "/api/v1/parties", "/api/v1/parti
          "/api/v1/live", "/api/v1/live/sources", "/api/v1/live/trending", "/api/v1/live/states",
          "/api/v1/live/rss", "/api/v1/live/rss?kind=party&ref=BJP", "/api/v1/rajya-sabha",
          "/api/v1/live/entity?kind=mla&ref=1", "/api/v1/live?kind=mla&ref=1",
-         "/api/v1/live?topic=parliament", "/api/v1/live/stories?topic=parliament", "/api/v1/live/rss?topic=parliament"]
+         "/api/v1/live?topic=parliament", "/api/v1/live/stories?topic=parliament", "/api/v1/live/rss?topic=parliament",
+         "/api/v1/parliament/latest", "/api/v1/parliament/bills", "/api/v1/rajya-sabha/questions",
+         "/api/v1/rajya-sabha/questions/stats", "/api/v1/rajya-sabha/questions/ministries",
+         "/api/v1/rajya-sabha/questions?lok_sabha=18"]
 with TestClient(app) as client:
     bad = [(p, client.get(p).status_code) for p in paths]
     bad = [b for b in bad if b[1] != 200]
@@ -857,3 +860,153 @@ def test_parliament_topic_keeps_india_and_drops_other_parliaments():
     for title in ("Dhruv Rathee urges Indians to join Parliament Square protest", "Nepal parliament dissolved",
                   "Pakistan's parliament passes amendment", "ತಾಲ್ಲೂಕುಮಟ್ಟದ ಯುವ ಸಂಸತ್ತು", "Cricket: India beat Australia"):
         assert not matches(title, "parliament"), title
+
+
+def test_sansad_names_dates_and_ministries_are_normalised():
+    from app.import_sansad import bill_title, clean_name, iso_date, ministry_name, same_person
+    assert clean_name("Shri Captain Brijesh Chowta") == "Brijesh Chowta"
+    assert clean_name("Lumbaram Choudhary Shri") == "Lumbaram Choudhary"           # bills put the title last
+    assert clean_name("Col. (Retd.) Rajyavardhan Rathore") == "Rajyavardhan Rathore"
+    assert clean_name("Shri  Chhotelal") == "Chhotelal" and clean_name("Shri") == "Shri"
+    assert clean_name("Md Abu Taher Khan") == "Md Abu Taher Khan"                  # part of the name, kept
+    assert same_person("Hemamalini Dharmendra Deol", "Smt. Hema Malini") and not same_person("Ravi Kumar", "Asha Rao")
+    assert [iso_date(x) for x in ("12.08.2026", "13/08/2026", "2026-08-10 00:00:00.0", "31.02.2026", None)] == \
+        ["2026-08-12", "2026-08-13", "2026-08-10", None, None]
+    assert ministry_name("ROAD TRANSPORT & HIGH WAYS") == "Road Transport and Highways"
+    assert ministry_name("PERSONNEL,PUBLIC GRIEVANCES AND PENSIONS") == "Personnel, Public Grievances and Pensions"
+    assert ministry_name("Ayush") == ministry_name("AYUSH") == "AYUSH" and ministry_name("  ") is None
+    assert bill_title("THE MINES AND MINERALS (DEVELOPMENT AND REGULATION) AMENDMENT BILL, 2026") == \
+        "The Mines and Minerals (Development and Regulation) Amendment Bill, 2026"
+    assert bill_title("The Sikh Marriage Bill, 2024.") == "The Sikh Marriage Bill, 2024."  # mixed case kept as written
+
+
+def test_sansad_questions_bills_and_sessions_parse():
+    from app.import_sansad import parse_bills, parse_ls_questions, parse_ls_sessions, parse_rs_questions, parse_rs_sittings
+    q = {"quesNo": 360, "subjects": " Nuclear  Power", "lokNo": "18", "member": ["Dr. Prabha Mallikarjun", "Shri A B"],
+         "ministry": "ATOMIC ENERGY", "type": "STARRED", "date": "12.08.2026", "sessionNo": "8",
+         "questionsFilePath": "https://sansad.in/getFile/x/AS360.pdf"}
+    rows = parse_ls_questions([q, dict(q), {**q, "quesNo": 361, "questionsFilePath": None, "member": []}], resolve=lambda n: n.upper())
+    assert len(rows) == 2                                       # one row per member; repeats and memberless dropped
+    assert rows[0]["title"] == "Nuclear Power" and rows[0]["question_type"] == "Starred" and rows[0]["date"] == "2026-08-12"
+    assert rows[0]["ministry"] == "Atomic Energy" and rows[0]["session_no"] == 8 and rows[1]["representative"] == "SHRI A B"
+    no_pdf = parse_ls_questions([{**q, "questionsFilePath": None}], resolve=str)[0]
+    assert no_pdf["official_url"].startswith("https://sansad.in/ls/questions/view-question?ls=18&session=8&qno=360")
+
+    rs = parse_rs_questions([{"ses_no": 268, "qno": 3290.0, "qtype": "UNSTARRED ", "adate": "2025-08-21T00:00:00",
+                              "qtitle": "Diplomatic  measures", "min_name": "EXTERNAL AFFAIRS", "name": "Kapil Sibal",
+                              "mp_code": 74, "files": "https://sansad.in/getFile/annex/268/AU3290.pdf", "qn_text": "<p>(a)..."}])
+    assert rs == [{"session_no": 268, "question_number": 3290, "question_type": "Unstarred", "date": "2025-08-21",
+                   "title": "Diplomatic measures", "ministry": "External Affairs", "member_name": "Kapil Sibal",
+                   "member_id": 74, "official_url": "https://sansad.in/getFile/annex/268/AU3290.pdf",
+                   "source_url": "https://rsdoc.nic.in/Question/Search_Questions?whereclause=ses_no=268"}]
+
+    bill = {"billNumber": "154", "billName": "THE MINES BILL, 2026", "billType": "Government", "billYear": 2026,
+            "billIntroducedInHouse": "Lok Sabha", "billIntroducedDate": "2026-08-10 00:00:00.0", "status": "Passed",
+            "billPassedInLSDate": "2026-08-12 00:00:00.0", "billAssentedDate": None, "actNo": "", "ministryName": "MINES"}
+    bills = parse_bills([bill, {**bill, "status": "Assented", "billAssentedDate": "17/08/2026", "actNo": "20 ", "actYear": 2026},
+                         {**bill, "billNumber": "1", "billName": "The Fodder Bill, 2025.", "billType": "Private Member",
+                          "billIntroducedBy": "Lumbaram Choudhary Shri", "status": "Pending"}], "src")
+    assert len(bills) == 2                                      # the same bill listed once per status is one bill
+    assert bills[0]["status"] == "Assented" and bills[0]["assented_on"] == "2026-08-17" and bills[0]["act_number"] == "20 of 2026"
+    assert bills[0]["title"] == "The Mines Bill, 2026" and bills[0]["title_on_record"] == "THE MINES BILL, 2026"
+    assert bills[1]["introduced_by"] == "Lumbaram Choudhary"
+
+    ls = parse_ls_sessions([{"loksabha": 18, "sessions": [
+        {"sessionNo": 7, "sessionPeriod": ["28/01/2026 to 02/04/2026", "16/04/2026 to 18/04/2026"], "dates": ["29/01/2026", "02/02/2026"]},
+        {"sessionNo": 8, "sessionPeriod": ["20/07/2026 to 13/08/2026"], "dates": []}]}])
+    assert [(s["session_no"], s["start_date"], s["end_date"], s["sitting_days"]) for s in ls] == \
+        [(7, "2026-01-28", "2026-04-18", 2), (8, "2026-07-20", "2026-08-13", None)]   # dates not yet in the calendar
+    assert parse_rs_sittings([{"session": 271, "sittingDates": ["20/07/2026", "13/08/2026"]}])[0]["sitting_days"] == 2
+
+
+def test_lok_sabha_names_link_by_seat_and_only_when_the_names_agree():
+    from app.import_sansad import LokSabhaNames
+    members = [{"mpsno": 1, "firstName": "Hema", "lastName": "Malini", "mpFirstLastName": "Hema Malini", "stateName": "Uttar Pradesh", "constName": "Mathura"},
+               {"mpsno": 2, "firstName": "New", "lastName": "Person", "mpFirstLastName": "New Person", "stateName": "Kerala", "constName": "Wayanad"},
+               {"mpsno": 3, "firstName": "Ravi", "lastName": "Kumar", "mpFirstLastName": "Ravi Kumar", "stateName": "Bihar", "constName": "Patna Sahib"}]
+    printed = [{"mpNo": 1, "mpName": "Smt. Hema Malini"}, {"mpNo": 2, "mpName": "Shri New Person"}]
+    mps = [("Hemamalini Dharmendra Deol", "Mathura", "Uttar Pradesh"), ("Old Member", "Wayanad", "Kerala"),
+           ("Kumar Ravi", "Patna Sahib", "Bihar")]
+    names = LokSabhaNames(members, printed, mps)
+    assert names.resolve("Smt. Hema Malini") == "Hemamalini Dharmendra Deol"   # same seat, names agree
+    assert names.resolve("Shri New Person") == "New Person"                    # same seat, a different person: not linked
+    assert names.resolve("Shri Ravi Kumar") == "Kumar Ravi"
+    assert names.unlinked == {"New Person": 1}
+
+
+def test_parliament_endpoints_on_fixture_data(tmp_path):
+    import os
+    import subprocess
+    import sys
+    script = r"""
+import datetime
+from fastapi.testclient import TestClient
+import app.main as app_module
+from app.database import SessionLocal, ensure_schema
+from app import models as m
+
+ensure_schema()
+db = SessionLocal()
+today = datetime.date.today()
+iso = lambda d: (today + datetime.timedelta(days=d)).isoformat()
+db.add_all([
+    m.ParliamentSession(house="Lok Sabha", lok_sabha=18, session_no=7, start_date=iso(-200), end_date=iso(-150), source_url="t"),
+    m.ParliamentSession(house="Lok Sabha", lok_sabha=18, session_no=8, start_date=iso(-60), end_date=iso(-40), source_url="t"),
+    m.ParliamentSession(house="Lok Sabha", lok_sabha=19, session_no=1, start_date=iso(300), end_date=iso(310), source_url="t"),
+    m.ParliamentSession(house="Rajya Sabha", session_no=271, start_date=iso(-60), end_date=iso(-40), source_url="t"),
+    m.MPActivity(mp_name="Asha Rao", constituency="Kurnool", party_name="A", state_represented="Kerala", official_url="t"),
+    m.RajyaSabhaMember(id=74, name="Rita Rao", name_on_record="Rao, Smt. Rita", state="Kerala", source_url="t"),
+])
+for n, (who, url) in enumerate([("Asha Rao", "u1"), ("Other MP", "u1"), ("Asha Rao", "u2")]):   # u1 is a joint question
+    db.add(m.ParliamentQuestion(lok_sabha=18, session_no=8, question_number=n, date=iso(-45), title=f"Q{url}", question_type="Unstarred",
+                                ministry="Mines", representative=who, official_url=url, source_url="https://sansad.in/api_ls/x"))
+db.add(m.ParliamentQuestion(lok_sabha=18, session_no=7, date=iso(-160), title="old", representative="Asha Rao", official_url="u0", source_url="t"))
+db.add_all([m.RajyaSabhaQuestion(session_no=271, date=iso(-45), title="RS q", ministry="Coal", member_name="Rita Rao", member_id=74,
+                                 official_url="r1", source_url="t"),
+            m.RajyaSabhaQuestion(session_no=271, date=iso(-44), title="RS q2", ministry="Coal", member_name="Former Member", member_id=9,
+                                 official_url="r2", source_url="t")])
+db.add_all([
+    m.ParliamentBill(house="Lok Sabha", title="The Mines Bill", title_on_record="X", bill_type="Government", introduced_on=iso(-50),
+                     passed_lok_sabha_on=iso(-45), passed_rajya_sabha_on=iso(-44), assented_on=iso(-30), status="Passed", source_url="t"),
+    m.ParliamentBill(house="Lok Sabha", title="A Private Bill", title_on_record="X", bill_type="Private Member", introduced_by="Asha Rao",
+                     introduced_on=iso(-50), status="Pending", source_url="t"),
+    m.ParliamentBill(house="Rajya Sabha", title="Withdrawn Bill", title_on_record="X", bill_type="Government", introduced_on=iso(-170),
+                     status="Withdrawn", source_url="t"),
+])
+db.commit()
+mp_id = db.query(m.MPActivity.id).scalar()
+with TestClient(app_module.app) as c:
+    latest = c.get("/api/v1/parliament/latest").json()
+    ls = latest["lok_sabha"]
+    assert ls["session"]["number"] == 8 and not ls["session"]["sitting_now"]            # the future session is not "latest"
+    assert ls["questions"] == 2 and ls["members_asking"] == 2                            # joint question counted once
+    assert ls["top_askers"][0] == {"name": "Asha Rao", "mp_id": mp_id, "count": 2}
+    assert {a["name"] for q in ls["recent"] for a in q["askers"]} == {"Asha Rao", "Other MP"}
+    rs = latest["rajya_sabha"]
+    assert rs["questions"] == 2 and {a["name"]: a["member_id"] for a in rs["top_askers"]} == {"Rita Rao": 74, "Former Member": None}
+    b = latest["bills"]
+    assert [x["title"] for x in b["introduced_government"]] == ["The Mines Bill"] and b["introduced_private"] == 1
+    assert [x["title"] for x in b["became_law"]] == ["The Mines Bill"]
+
+    bills = c.get("/api/v1/parliament/bills").json()
+    assert bills["counts"] == {"all": 3, "law": 1, "passed": 0, "pending": 1, "ended": 1}
+    assert [x["title"] for x in c.get("/api/v1/parliament/bills?stage=pending").json()["data"]] == ["A Private Bill"]
+    assert c.get("/api/v1/parliament/bills?stage=pending").json()["data"][0]["mp_id"] == mp_id
+    assert c.get("/api/v1/parliament/bills?stage=bogus").status_code == 422
+    assert c.get("/api/v1/parliament/bills?export_csv=true").text.count("\n") == 4
+
+    assert c.get("/api/v1/rajya-sabha/questions").json()["total"] == 2
+    assert c.get("/api/v1/rajya-sabha/questions?lok_sabha=18").json()["total"] == 2   # answered during the 18th's term
+    assert c.get("/api/v1/rajya-sabha/questions?lok_sabha=17").json()["total"] == 0   # no calendar for the 17th: nothing
+    assert c.get("/api/v1/rajya-sabha/questions/stats").json()["top_askers"][0]["count"] == 1
+    member = c.get("/api/v1/rajya-sabha/74").json()
+    assert member["questions_total"] == 1 and member["recent_questions"][0]["title"] == "RS q"
+    assert c.get("/api/v1/rajya-sabha/questions/ministries").json() == ["Coal"]
+    profile = c.get(f"/api/v1/mps/{mp_id}/profile").json()
+    assert [x["title"] for x in profile["bills"]] == ["A Private Bill"] and profile["questions_total"] == 3
+print("ok")
+"""
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'parl.db'}", "GROQ_API_KEY": "", "LIVE_ENABLED": "0"}
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    result = subprocess.run([sys.executable, "-c", script], cwd=backend, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr[-3000:]

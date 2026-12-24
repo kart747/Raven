@@ -2,45 +2,64 @@ import { useState } from 'react';
 import { Download, ExternalLink, Search, X } from 'lucide-react';
 import { apiUrl } from '../api';
 import { num } from '../lib/format';
-import { useDebounced, useQuestionMinistries, useQuestions, useQuestionStats } from '../lib/queries';
+import {
+  useDebounced, useQuestionMinistries, useQuestions, useQuestionStats, useRsQuestionMinistries, useRsQuestions, useRsQuestionStats,
+} from '../lib/queries';
 import { BarRow } from './DashboardStats';
 import Pagination from './ui/Pagination';
 import SourceNote from './ui/SourceNote';
 import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, Subhead, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
-const HOUSES = [['', 'All since 2009'], [18, '18th (2024–)'], [17, '17th (2019–24)'], [16, '16th (2014–19)'], [15, '15th (2009–14)']];
+const TERMS = [['', 'All since 2009'], [18, '18th (2024–)'], [17, '17th (2019–24)'], [16, '16th (2014–19)'], [15, '15th (2009–14)']];
+// Rajya Sabha questions are grouped by the Lok Sabha term they were answered in, so the two houses line up
+const PERIODS = [['', 'All since 2009'], [18, '2024–'], [17, '2019–24'], [16, '2014–19'], [15, '2009–14']];
+const HOUSES = [['ls', 'Lok Sabha'], ['rs', 'Rajya Sabha']];
 
-/** Search every Lok Sabha question since 2009; each row links to the official answer on sansad.in. */
-export default function QuestionsExplorer() {
+/** Search every question asked in either house since 2009; each row links to the official answer on sansad.in. */
+export default function QuestionsExplorer({ onOpenEntity }) {
+  const [house, setHouse] = useState('ls');
   const [lokSabha, setLokSabha] = useState('');
   const [search, setSearch] = useState('');
   const [ministry, setMinistry] = useState('');
   const [member, setMember] = useState('');
   const [offset, setOffset] = useState(0);
 
-  const { data: stats } = useQuestionStats(lokSabha);
-  const { data: ministries = [] } = useQuestionMinistries();
+  const ls = house === 'ls';
+  const lsStats = useQuestionStats(lokSabha, { enabled: ls });
+  const rsStats = useRsQuestionStats(lokSabha, { enabled: !ls });
+  const stats = (ls ? lsStats : rsStats).data;
+  const { data: lsMinistries = [] } = useQuestionMinistries({ enabled: ls });
+  const { data: rsMinistries = [] } = useRsQuestionMinistries({ enabled: !ls });
+  const ministries = ls ? lsMinistries : rsMinistries;
   const words = useDebounced(search.trim());
   const asker = useDebounced(member.trim());
   const params = { lok_sabha: lokSabha, search: words, ministry, representative: asker };
-  const { data, isLoading, isError, isFetching, refetch } = useQuestions({ ...params, limit: LIMIT, offset });
+  const lsRows = useQuestions({ ...params, limit: LIMIT, offset }, { enabled: ls });
+  const rsRows = useRsQuestions({ ...params, limit: LIMIT, offset }, { enabled: !ls });
+  const { data, isLoading, isError, isFetching, refetch } = ls ? lsRows : rsRows;
   const rows = data?.data || [];
   const update = (setter) => (e) => { setter(e.target.value); setOffset(0); };
   const filtered = search || ministry || member;
+  const switchHouse = (h) => { setHouse(h); setMinistry(''); setOffset(0); };
+  const csvPath = ls ? '/api/v1/questions' : '/api/v1/rajya-sabha/questions';
 
   return (
     <Panel className="flex flex-col gap-5">
-      <PanelHeader title="Lok Sabha questions"
+      <PanelHeader title="Questions in Parliament"
         description={<>
-          {stats ? `${num(stats.total)} questions` : 'Questions'} asked by MPs
+          {stats ? `${num(stats.total)} questions` : 'Questions'} asked in the {ls ? 'Lok Sabha' : 'Rajya Sabha'}
           {stats?.date_range?.[0] && ` between ${stats.date_range[0]} and ${stats.date_range[1]}`}, each linked to the official answer.
         </>}
-        actions={<button onClick={() => window.open(apiUrl('/api/v1/questions', { ...params, export_csv: true }))} className={BUTTON}>
+        actions={<button onClick={() => window.open(apiUrl(csvPath, { ...params, export_csv: true }))} className={BUTTON}>
           <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download CSV
         </button>} />
 
-      <Segmented label="Lok Sabha" value={lokSabha} onChange={(n) => { setLokSabha(n); setOffset(0); }} options={HOUSES} className="self-start" />
+      <div className="flex flex-wrap gap-3">
+        <Segmented label="House" value={house} onChange={switchHouse} options={HOUSES} />
+        <Segmented label={ls ? 'Lok Sabha' : 'Period'} value={lokSabha} onChange={(n) => { setLokSabha(n); setOffset(0); }}
+          options={ls ? TERMS : PERIODS} />
+      </div>
 
       {stats && stats.total > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -63,12 +82,19 @@ export default function QuestionsExplorer() {
                     className="group w-full flex items-baseline gap-3 py-1.5 border-b border-rule text-[13px] text-left">
                     <span className="num w-5 text-right text-[12px] text-faint">{i + 1}</span>
                     <span className="flex-1 truncate text-ink group-hover:underline">{a.representative}</span>
+                    {a.member_id != null && onOpenEntity && (
+                      <span role="link" tabIndex={0} className="text-[12px] text-accent hover:underline"
+                        onClick={(e) => { e.stopPropagation(); onOpenEntity({ kind: 'rs', ref: a.member_id }); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenEntity({ kind: 'rs', ref: a.member_id }); } }}>
+                        Profile
+                      </span>
+                    )}
                     <span className="num text-muted">{num(a.count)}</span>
                   </button>
                 </li>
               ))}
             </ol>
-            <p className="text-[12px] text-faint mt-2">A joint question counts once for each member who asked it.</p>
+            {ls && <p className="text-[12px] text-faint mt-2">A joint question counts once for each member who asked it.</p>}
           </div>
         </div>
       )}
@@ -130,7 +156,7 @@ export default function QuestionsExplorer() {
       </div>
 
       <Pagination offset={offset} limit={LIMIT} total={data?.total || 0} noun="questions" onChange={setOffset} fetching={isFetching && !isLoading} />
-      <SourceNote ids={['questions']} />
+      <SourceNote ids={[ls ? 'questions' : 'rajya_sabha_questions']} />
     </Panel>
   );
 }

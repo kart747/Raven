@@ -32,7 +32,11 @@ PUBLISHED = {
     "ngo_donations": "MHA FCRA annual returns via mkonchady/fcra (MIT)",
     "mp_activity": "Vonter/india-representatives-activity (ODbL-1.0), from sansad.in",
     "legislative_bills": "Vonter/india-representatives-activity (ODbL-1.0), from sansad.in",
-    "parliament_questions": "Vonter/india-representatives-activity (ODbL-1.0), from sansad.in",
+    "parliament_questions": "15th-17th Lok Sabha: Vonter/india-representatives-activity (ODbL-1.0), from sansad.in; "
+                            "18th Lok Sabha: sansad.in directly (rows whose source_url starts https://sansad.in/)",
+    "rajya_sabha_questions": "sansad.in Rajya Sabha questions (rsdoc.nic.in), since 2009",
+    "parliament_bills": "sansad.in legislation: bills introduced in either house since June 2024",
+    "parliament_sessions": "sansad.in session calendars (Lok Sabha) and sitting dates (Rajya Sabha)",
     "question_mentions": "Raven exact-name matches of purchasers in question titles",
     "entity_events": "Curated, source-cited events (data/entity_events.csv)",
     "member_terms": "Vonter/india-representatives-activity (ODbL-1.0): Lok Sabha members, 15th-18th",
