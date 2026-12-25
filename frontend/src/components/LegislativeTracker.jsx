@@ -56,9 +56,9 @@ function Attendance({ pct, avg }) {
   const low = pct < 50;
   return (
     <div className="w-36" title={`${pct}% of sittings; average ${avg?.toFixed(1)}%`}>
-      <div className={`num text-[13px] ${low ? 'text-neg font-semibold' : 'text-ink'}`}>{Math.round(pct)}%</div>
+      <div className={`num text-[13px] text-ink ${low ? 'font-semibold' : ''}`}>{Math.round(pct)}%</div>
       <div className="relative h-1.5 bg-subtle rounded-sm mt-1">
-        <div className={`h-full rounded-sm ${low ? 'bg-neg' : 'bg-ink-2/60'}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-sm ${low ? 'bg-ink' : 'bg-ink-2/60'}`} style={{ width: `${pct}%` }} />
         {avg != null && <div className="absolute -top-0.5 -bottom-0.5 w-px bg-ink" style={{ left: `${avg}%` }} aria-hidden="true" />}
       </div>
     </div>
