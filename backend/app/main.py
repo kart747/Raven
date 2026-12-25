@@ -1153,9 +1153,9 @@ def read_party_scoreboard(min_seats: int = Query(1, ge=0), db: Session = Depends
         rows.append({
             "party_id": pid, "party": names.get(pid, pid),
             "bonds_amount": b_amt, "bonds_count": b_n,
-            "ls_candidates": ls_n, "ls_candidates_with_cases_pct": pct(ls_k, ls_n),
+            "ls_candidates": ls_n, "ls_candidates_with_cases": ls_k, "ls_candidates_with_cases_pct": pct(ls_k, ls_n),
             "mps_2024": mps, "avg_mp_assets": mp_assets or None, "rajya_sabha": rs.get(pid, 0),
-            "mlas": mla_n, "mlas_with_cases_pct": pct(mla_k, mla_n),
+            "mlas": mla_n, "mlas_with_cases": mla_k, "mlas_with_cases_pct": pct(mla_k, mla_n),
         })
     rows.sort(key=lambda r: (r["mps_2024"] + r["mlas"], r["bonds_amount"]), reverse=True)
     return rows

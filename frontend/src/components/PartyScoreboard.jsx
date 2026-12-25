@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { formatCrore } from '../lib/format';
+import { formatCrore, num } from '../lib/format';
 import { usePartyScoreboard } from '../lib/queries';
 import { partyColour } from '../lib/parties';
 import SourceNote from './ui/SourceNote';
@@ -12,11 +12,25 @@ const COLUMNS = [
   { key: 'mps_2024', label: 'MPs won 2024' },
   { key: 'rajya_sabha', label: 'Rajya Sabha members' },
   { key: 'ls_candidates', label: 'LS 2024 candidates' },
-  { key: 'ls_candidates_with_cases_pct', label: 'Candidates declaring cases', fmt: (v) => (v == null ? '—' : `${v}%`) },
+  { key: 'ls_candidates_with_cases_pct', label: 'Candidates declaring cases',
+    fmt: (v, r) => <Share pct={v} count={r.ls_candidates_with_cases} of={r.ls_candidates} /> },
   { key: 'avg_mp_assets', label: 'Avg MP assets', fmt: (v) => (v ? formatCrore(v, 1) : '—') },
   { key: 'mlas', label: 'MLAs elected' },
-  { key: 'mlas_with_cases_pct', label: 'MLAs declaring cases', fmt: (v) => (v == null ? '—' : `${v}%`) },
+  { key: 'mlas_with_cases_pct', label: 'MLAs declaring cases',
+    fmt: (v, r) => <Share pct={v} count={r.mlas_with_cases} of={r.mlas} /> },
 ];
+
+const SMALL_BASE = 10;   // below this many people a percentage says little, so it is greyed
+
+/** "46.3%" with "111 of 240" under it, so a share is never read without its base. */
+function Share({ pct, count, of }) {
+  if (pct == null) return '—';
+  return (
+    <span className={of < SMALL_BASE ? 'text-faint' : undefined}>
+      {pct}%<span className="block text-[12px] text-faint whitespace-nowrap">{num(count)} of {num(of)}</span>
+    </span>
+  );
+}
 
 /** Every party side by side across bonds, Parliament and assemblies. */
 export default function PartyScoreboard({ onOpenParty }) {
@@ -86,7 +100,7 @@ export default function PartyScoreboard({ onOpenParty }) {
                           {r.party !== r.party_id && <span className="ml-1.5 text-[12px] text-faint">{r.party_id}</span>}
                         </span>
                       </span>
-                    ) : c.fmt ? c.fmt(r[c.key]) : (r[c.key] || 0).toLocaleString('en-IN')}
+                    ) : c.fmt ? c.fmt(r[c.key], r) : (r[c.key] || 0).toLocaleString('en-IN')}
                   </td>
                 ))}
               </tr>
@@ -94,7 +108,7 @@ export default function PartyScoreboard({ onOpenParty }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[12px] text-faint">{rows.length} parties with at least one MP or MLA, or electoral bond receipts.</p>
+      <p className="text-[12px] text-faint">{rows.length} parties with at least one MP or MLA, or electoral bond receipts. Percentages based on fewer than {SMALL_BASE} people are greyed.</p>
       <SourceNote ids={['electoral_bonds', 'candidates', 'mlas', 'rajya_sabha']} />
     </Panel>
   );

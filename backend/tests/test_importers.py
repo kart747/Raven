@@ -338,7 +338,10 @@ with TestClient(app_module.app) as c:
     rs = c.get("/api/v1/rajya-sabha?state=Kerala").json()
     assert rs["total"] == 1 and rs["data"][0]["name"] == "Rita Rao" and c.get("/api/v1/rajya-sabha/77").json()["is_minister"]
     assert party["rajya_sabha"]["members"] == 1
-    assert {r["party_id"]: r["rajya_sabha"] for r in c.get("/api/v1/parties/scoreboard").json()}["AAA"] == 1
+    board = {r["party_id"]: r for r in c.get("/api/v1/parties/scoreboard").json()}
+    assert board["AAA"]["rajya_sabha"] == 1
+    assert (board["AAA"]["ls_candidates_with_cases"], board["AAA"]["ls_candidates"]) == (1, 1)   # a share comes with its counts
+    assert board["AAA"]["mlas_with_cases"] == 0
     assert c.get("/api/v1/search?q=rita").json()["rajya_sabha"]["total"] == 1
     rss = c.get("/api/v1/live/rss?kind=party&ref=AAA").text
     assert rss.count("<item>") == 2 and "naming Alpha Party" in rss and "https://x.in/2" in rss
