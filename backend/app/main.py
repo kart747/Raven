@@ -941,8 +941,8 @@ def read_insights(lang: str = Query("en", pattern="^(en|hi)$"), db: Session = De
         facts.append({"id": "spread", "kind": "bonds",
                       "text_hi": f"{many} खरीदारों के बॉन्ड 5 या अधिक दलों ने भुनाए; सबसे अधिक दलों ({spread[2]}) को "
                                  f"{spread[1]} के बॉन्ड मिले।",
-                      "text": f"{many} purchasers' bonds were encashed by 5 or more parties; {spread[1]} "
-                              f"funded the most ({spread[2]} parties).",
+                      "text": f"{many} purchasers' bonds were encashed by 5 or more parties; bonds bought by "
+                              f"{spread[1]} were encashed by the most ({spread[2]} parties).",
                       "link": {"donor": spread[0]}})
 
     mps = db.query(C).filter(C.election == "Lok Sabha 2024", C.is_winner.is_(True))

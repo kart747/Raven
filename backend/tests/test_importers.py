@@ -316,6 +316,7 @@ with TestClient(app_module.app) as c:
     facts = {f["id"]: f["text"] for f in c.get("/api/v1/insights").json()}
     assert "80%" in facts["top_party"], facts["top_party"]               # 4 of 5 crore
     assert "100% of Lok Sabha MPs" in facts["mp_cases"], facts["mp_cases"]
+    assert "ACME INDUSTRIES LIMITED" in facts["spread"] and "funded" not in facts["spread"], facts["spread"]
 
     flows = c.get("/api/v1/bonds/flows").json()
     assert {l["party_name"] for l in flows["links"]} == {"Alpha Party", "Beta Party"}
