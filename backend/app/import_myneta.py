@@ -93,10 +93,23 @@ def fetch(url: str) -> str:
 
 
 def parse_rupees(text: str) -> float:
-    """'Rs 2,74,39,170 ~ 2 Crore+' -> 27439170.0 ; 'Nil' -> 0.0"""
+    """'Rs 2,74,39,170 ~ 2 Crore+' -> 27439170.0 ; 'Nil' -> 0.0. Anything else stops the import: a value that could
+    not be read must never be stored as a declared zero under someone's name."""
     head = text.split("~")[0]
     digits = re.sub(r"[^\d]", "", head)
-    return float(digits) if digits else 0.0
+    if digits:
+        return float(digits)
+    if head.strip().lower() == "nil":
+        return 0.0
+    raise ValueError(f"MyNeta amount could not be read: {text!r}")
+
+
+def parse_cases(text: str) -> int:
+    """Number of pending cases declared; a blank cell is an error, not zero cases."""
+    digits = re.sub(r"\D", "", text)
+    if not digits:
+        raise ValueError(f"MyNeta criminal-cases cell could not be read: {text!r}")
+    return int(digits)
 
 
 def _candidate_id(href: str) -> int | None:
@@ -142,16 +155,12 @@ def parse_summary_page(html: str, base_url: str = BASE_URL, slug: str | None = N
         if cid is None:
             continue
         text = lambda name: cells[col[name]].get_text(" ", strip=True)  # noqa: E731
-        try:
-            cases = int(re.sub(r"[^\d]", "", text("Criminal Case")) or 0)
-        except KeyError:
-            cases = 0
         out.append({
             "candidate_id": cid,
             "name": text("Candidate") or link.get_text(" ", strip=True),
             "constituency": text("Constituency").rstrip("∇ ").title(),
             "party": text("Party"),
-            "criminal_cases": cases,
+            "criminal_cases": parse_cases(text("Criminal Case")),
             "education": text("Education"),
             "assets": parse_rupees(text("Total Assets")),
             "liabilities": parse_rupees(text("Liabilities")),
@@ -230,7 +239,7 @@ def parse_constituency_page(html: str, base_url: str, slug: str) -> tuple[str, s
             "name": link.get_text(" ", strip=True),
             "constituency": constituency,
             "party": text("Party"),
-            "criminal_cases": int(re.sub(r"\D", "", text("Criminal Cases")) or 0),
+            "criminal_cases": parse_cases(text("Criminal Cases")),
             "education": text("Education"),
             # MyNeta renders winners' figures as images here; those are filled from text sources instead
             "assets": None if assets_cell.find("img") else parse_rupees(assets_cell.get_text(" ", strip=True)),
@@ -272,20 +281,16 @@ def candidate_page_state(slug: str, candidate_id: int) -> str | None:
     return canonical_state(m.group(1)) if m else None
 
 
-def _fill_figures(slug: str, rows: list[dict], text_rows: dict[int, dict]) -> int:
-    """Fill missing assets/liabilities from summary listings, then candidate pages. Returns rows still missing."""
-    missing = 0
+def _fill_figures(slug: str, rows: list[dict], text_rows: dict[int, dict]) -> None:
+    """Fill missing assets/liabilities from summary listings, then candidate pages. Raises if a row has neither."""
     for r in rows:
         if r["assets"] is not None and r["liabilities"] is not None:
             continue
         src = text_rows.get(r["candidate_id"])
         figures = (src["assets"], src["liabilities"]) if src else candidate_page_figures(slug, r["candidate_id"])
-        if figures:
-            r["assets"], r["liabilities"] = figures
-        else:
-            r["assets"], r["liabilities"] = r["assets"] or 0.0, r["liabilities"] or 0.0
-            missing += 1
-    return missing
+        if not figures:
+            raise ValueError(f"No readable assets/liabilities: {election_url(slug)}candidate.php?candidate_id={r['candidate_id']}")
+        r["assets"], r["liabilities"] = figures
 
 
 _ID_BY_NAME = {name: pid for pid, name in PARTIES_MASTER.items()}   # a party spelled out in full
@@ -373,7 +378,7 @@ def run_import() -> dict:
     rows_list = list(rows.values())
     needed = sum(r["assets"] is None and r["candidate_id"] not in text_rows for r in rows_list)
     print(f"Lok Sabha: {len(rows_list)} candidates; {needed} need their own candidate page for figures", flush=True)
-    unresolved = _fill_figures(slug, rows_list, text_rows)
+    _fill_figures(slug, rows_list, text_rows)
     by_election: dict[tuple[str, int], list[dict]] = {}
     for r in rows_list:
         by_election.setdefault((r["election"], r["year"]), []).append(r)
@@ -390,7 +395,6 @@ def run_import() -> dict:
         "published_winners": totals.get("winners"),
         "by_elections": {e: sum(r["is_winner"] for r in g) for (e, _), g in by_election.items() if e != "Lok Sabha 2024"},
         "without_state": sum(r["state"] == "Unknown" for r in rows_list),
-        "figures_unavailable": unresolved,
         "with_criminal_cases": sum(r["criminal_cases"] > 0 for r in rows_list),
     }
 
