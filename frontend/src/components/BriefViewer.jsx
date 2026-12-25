@@ -18,7 +18,8 @@ export default function BriefViewer() {
         <h1 className="font-serif text-[28px] sm:text-[32px] font-semibold text-ink leading-tight">Weekly AI brief</h1>
         <p className="mt-2 text-[14px] text-muted max-w-3xl">
           A short summary written by an AI model from Raven's own figures. The model is given only the numbers shown under
-          “Data given to the model” and told to use nothing else. It can still make mistakes, so check any figure against
+          “Data given to the model” and told to use nothing else, and a brief containing a number that is not in that data is
+          not published. It can still put a number in the wrong place, so check any figure against
           that data or the tables on this site.{generated && <> Generated {generated}.</>}
         </p>
       </div>

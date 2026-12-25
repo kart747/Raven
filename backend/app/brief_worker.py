@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 
 import requests
 from sqlalchemy import case, func
@@ -121,6 +122,37 @@ CONTEXT:
 {context}"""
 
 
+def _numbers(text: str) -> list[str]:
+    return re.findall(r"\d+(?:,\d+)*(?:\.\d+)?", text)
+
+
+def numbers_not_in_context(brief: str, context: str) -> list[str]:
+    """Numbers in the brief that its input does not contain. Digit grouping, leading zeros (dates) and the
+    numbering of a markdown list are ignored."""
+    known = {float(n.replace(",", "")) for n in _numbers(context)}
+    body = re.sub(r"(?m)^\s*\d+[.)]\s+", "", brief)
+    return [n for n in _numbers(body) if float(n.replace(",", "")) not in known]
+
+
+def _ask_model(api_key: str, context: str) -> str:
+    response = requests.post(
+        GROQ_URL,
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={
+            "model": GROQ_MODEL,
+            "messages": [
+                {"role": "system", "content": "You summarise datasets factually and never add information that is not provided."},
+                {"role": "user", "content": PROMPT.format(context=context)},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 4000,
+        },
+        timeout=60,
+    )
+    response.raise_for_status()
+    return response.json()["choices"][0]["message"]["content"]
+
+
 def generate_and_save_weekly_brief():
     """Generate a brief and store it. On failure the previous brief stays in place."""
     api_key = os.environ.get("GROQ_API_KEY")
@@ -131,22 +163,15 @@ def generate_and_save_weekly_brief():
     db = SessionLocal()
     try:
         context = build_context(db)
-        response = requests.post(
-            GROQ_URL,
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={
-                "model": GROQ_MODEL,
-                "messages": [
-                    {"role": "system", "content": "You summarise datasets factually and never add information that is not provided."},
-                    {"role": "user", "content": PROMPT.format(context=context)},
-                ],
-                "temperature": 0.2,
-                "max_tokens": 4000,
-            },
-            timeout=60,
-        )
-        response.raise_for_status()
-        brief_text = response.json()["choices"][0]["message"]["content"]
+        for _ in range(2):
+            brief_text = _ask_model(api_key, context)
+            invented = numbers_not_in_context(brief_text, context)
+            if not invented:
+                break
+            logger.warning("Brief has numbers that are not in its input: %s", ", ".join(invented))
+        else:
+            logger.error("Brief not saved; keeping the previous one.")
+            return
 
         db.add(models.WeeklyBrief(
             brief_text=brief_text,
