@@ -1618,6 +1618,7 @@ def read_live_stories(hours: int = Query(12, ge=1, le=168), limit: int = Query(2
     """Recent headlines grouped into stories, ranked by how many different publishers carry each one."""
     from urllib.parse import urlsplit
     from .live.stories import group, representative
+    from .live.topics import matches
     if hours > 72 and not topic:   # a week of every headline is too many to group on request
         raise HTTPException(status_code=422, detail="hours above 72 need a topic")
     L = models.LiveItem
@@ -1628,10 +1629,7 @@ def read_live_stories(hours: int = Query(12, ge=1, le=168), limit: int = Query(2
                     L.genre.is_(None))   # reporting only: opinion and party publications don't make a story bigger
         if language:
             query = query.filter(L.language == language)
-        if topic:
-            from .live.topics import topic_condition
-            query = query.filter(topic_condition(L.title, topic))
-        rows = [r._asdict() for r in query]
+        rows = [r._asdict() for r in query if not topic or matches(r.title, topic)]   # in Python: far quicker than ILIKEs
         publisher = {k: urlsplit(h or "").netloc.removeprefix("www.") or k
                      for k, h in db.query(models.LiveSource.key, models.LiveSource.homepage)}
         ranked = []

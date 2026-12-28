@@ -17,7 +17,7 @@ import re
 from collections import defaultdict
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 
 from .. import models
 from .sources import BY_KEY
@@ -113,11 +113,19 @@ def _strong(title: str) -> bool:
     return bool(_STRONG.search(title)) or any(p in title for p in UNREST_PHRASES)
 
 
-# Coarse SQL prefilter (substrings), refined by is_unrest in Python
+# Coarse filter (substrings), refined by is_unrest
 PREFILTER = ["protest", "agitat", "dharna", "bandh", "hartal", "gherao", "roko", "chakka", "sit-in", "blockade",
              "strike", "stir", "riot", "curfew", "lathi", "tear", "pelting", "pelted", "arson", "torched", "ablaze",
              "mob ", "lynch", "gunfight", "exchange of fire", "communal", "internet", "prohibitory", "section 144",
              "unrest", "uprising", "revolt", "violen", "clash", "firing"] + UNREST_PHRASES
+
+_PREFILTER = [p.lower() for p in PREFILTER]
+
+
+def _worth_checking(title: str) -> bool:
+    lowered = title.lower()
+    return any(p in lowered for p in _PREFILTER)
+
 
 LEVEL_RULES = {
     "big_story_outlets": 3,      # a story counts as big when this many publishers carry it
@@ -142,9 +150,9 @@ def summarise(db, hours: int = 24, baseline_days: int = 7, at=None) -> dict:
     now = at or datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
     since, base_since = now - datetime.timedelta(hours=hours), now - datetime.timedelta(hours=hours, days=baseline_days)
     reporting = L.genre.is_(None)
-    coarse = or_(*[L.title.ilike(f"%{p}%") for p in PREFILTER])
-    rows = db.query(L.id, L.title, L.language, L.published_at, L.source_key, L.url)\
-        .filter(L.published_at >= base_since, L.published_at < now, reporting, coarse).all()
+    # The words are looked for here, not in SQL: 130 ILIKEs per headline took Postgres 2 seconds, this takes milliseconds
+    rows = [r for r in db.query(L.id, L.title, L.language, L.published_at, L.source_key, L.url)
+            .filter(L.published_at >= base_since, L.published_at < now, reporting) if _worth_checking(r.title)]
     states: dict[int, set[str]] = defaultdict(set)
     for item_id, ref in db.query(M.item_id, M.ref).filter(M.kind == "state", M.item_id.in_([r.id for r in rows])):
         states[item_id].add(ref)
