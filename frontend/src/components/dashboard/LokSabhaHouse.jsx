@@ -119,7 +119,7 @@ export default function LokSabhaHouse({ onOpenMp }) {
             </div>
           </div>
 
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-4 min-w-0">
             <div className="sm:hidden mb-4">{headline}</div>
             {mode !== 'party' && (
               <ul className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-[12px] text-muted">
@@ -137,7 +137,7 @@ export default function LokSabhaHouse({ onOpenMp }) {
               <tbody>
                 {top.map((p) => (
                   <tr key={p.id} className="border-b border-rule">
-                    <td className="py-1.5 pr-2">
+                    <td className="py-1.5 pr-2 max-sm:w-full max-sm:max-w-0">
                       <span className="flex items-center gap-2 min-w-0">
                         <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: PARTY_COLOURS[p.id] || OTHER_PARTY }} />
                         <span className="truncate text-ink" title={p.name}>{p.name}</span>

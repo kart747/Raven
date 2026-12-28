@@ -103,7 +103,7 @@ export default function SeatMap({ onOpenMp, onShowStates }) {
 
       <div className="relative w-full h-[540px] mt-3">
         {seatsGeo && statesGeo ? (
-          <MapContainer center={[22.6, 79]} zoom={4} zoomSnap={0.25} scrollWheelZoom={true} attributionControl={false}
+          <MapContainer center={[22.6, 79]} zoom={4} zoomSnap={0.25} dragging={!L.Browser.mobile} scrollWheelZoom={true} attributionControl={false}
             className="w-full h-full" style={{ background: 'transparent' }}>
             <FitToData data={statesGeo} />
             <GeoJSON key={`${layer}-${Object.keys(seats).length}`} data={seatsGeo} style={style} onEachFeature={onEach} />

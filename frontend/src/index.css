@@ -218,3 +218,12 @@
 /* The tab bar scrolls sideways on small screens without drawing a scrollbar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Phones: text-only buttons (names in tables, "View records", footer links) get a taller tap area; the negative
+   margin keeps the layout where it was. Buttons with their own padding, height or margin set their size in the class. */
+@media (max-width: 639px) {
+  button:not([class*="py-"]):not([class*=" p-"]):not([class^="p-"]):not([class*=" h-"]):not([class^="h-"]):not([class*="mt-"]) {
+    padding-block: 7px;
+    margin-block: -7px;
+  }
+}

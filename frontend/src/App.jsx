@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Moon, Search, Sun, WifiOff } from 'lucide-react';
 import useHashParams from './lib/useHashParams';
 import { LANGS, LangContext, translate } from './lib/i18n';
@@ -83,6 +83,13 @@ export default function App() {
   // Not isError: an errored query with no data goes back to 'pending' on each retry, which would make the banner flicker
   const apiDown = apiStatus.errorUpdatedAt > apiStatus.dataUpdatedAt;
   const embed = hash.embed;
+  // On phones the tab bar scrolls sideways: bring the open tab into view (without moving the page)
+  const tabBar = useRef(null);
+  useEffect(() => {
+    const bar = tabBar.current;
+    const tab = bar?.querySelector('[aria-current="page"]');
+    if (tab) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+  }, [activeTab, lang]);
   useEffect(() => {
     const onKey = (e) => {
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
@@ -114,12 +121,12 @@ export default function App() {
           </button>
           <div className="ml-auto flex items-center gap-2 flex-shrink-0">
             <button onClick={() => setSearchOpen(true)} title="Search everything (press /)"
-              className="flex items-center gap-2 h-8 px-3 rounded-lg border border-rule bg-surface text-[13px] text-muted hover:text-ink hover:border-rule-strong sm:w-56">
+              className="flex items-center gap-2 h-8 max-sm:h-10 px-3 rounded-lg border border-rule bg-surface text-[13px] text-muted hover:text-ink hover:border-rule-strong sm:w-56">
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{t('app.search')}</span>
               <kbd className="hidden sm:inline ml-auto text-[11px] text-faint border border-rule rounded px-1">/</kbd>
             </button>
-            <div className="flex h-8 rounded-lg border border-rule bg-surface overflow-hidden text-[12px]" role="group" aria-label="Language">
+            <div className="flex h-8 max-sm:h-10 rounded-lg border border-rule bg-surface overflow-hidden text-[12px]" role="group" aria-label="Language">
               {LANGS.map((l) => (
                 <button key={l.id} onClick={() => setHash({ lang: l.id === 'en' ? null : l.id })} aria-pressed={lang === l.id}
                   className={`px-2.5 ${lang === l.id ? 'bg-ink text-page font-semibold' : 'text-muted hover:text-ink'}`}>
@@ -128,7 +135,7 @@ export default function App() {
               ))}
             </div>
             <button onClick={toggleTheme} title={t('theme.toggle')} aria-label={t('theme.toggle')}
-              className="h-8 w-8 flex items-center justify-center rounded-lg border border-rule bg-surface text-muted hover:text-ink">
+              className="h-8 w-8 max-sm:h-10 max-sm:w-10 flex items-center justify-center rounded-lg border border-rule bg-surface text-muted hover:text-ink">
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
@@ -136,13 +143,13 @@ export default function App() {
       </header>
 
       <nav className="sticky top-0 z-50 bg-page/95 border-y border-rule" aria-label="Sections">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar">
+        <div ref={tabBar} className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar">
           {TABS.map((id) => (
             <button
               key={id}
               onClick={() => setHash({ tab: id === 'dashboard' ? null : id, state: id === 'dashboard' ? null : selectedState })}
               aria-current={activeTab === id ? 'page' : undefined}
-              className={`relative px-2.5 py-2.5 text-[13.5px] whitespace-nowrap transition-colors ${
+              className={`relative px-2.5 py-2.5 max-sm:py-3 text-[13.5px] whitespace-nowrap transition-colors ${
                 activeTab === id ? 'text-ink font-semibold' : 'text-muted hover:text-ink'}`}
             >
               {t(`nav.${id}`)}

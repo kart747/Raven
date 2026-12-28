@@ -238,7 +238,7 @@ function LanguageTabs({ value, onChange, options }) {
     <div className="flex flex-wrap gap-x-1 gap-y-1" role="group">
       {options.map(([id, label]) => (
         <button key={id || 'all'} onClick={() => onChange(id)} lang={/^[a-z]{2}$/.test(id) ? id : undefined} aria-pressed={value === id}
-          className={`px-2 py-0.5 rounded-md text-[13px] ${value === id ? 'bg-subtle-2 text-ink font-semibold' : 'text-muted hover:text-ink'}`}>
+          className={`px-2 py-0.5 max-sm:py-2 rounded-md text-[13px] ${value === id ? 'bg-subtle-2 text-ink font-semibold' : 'text-muted hover:text-ink'}`}>
           {label}
         </button>
       ))}

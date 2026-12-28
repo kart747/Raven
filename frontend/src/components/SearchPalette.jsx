@@ -85,7 +85,7 @@ export default function SearchPalette({ open, onClose, onOpenDonor, onOpenNgo, o
             aria-controls="search-results" aria-activedescendant={results.length ? `search-result-${active}` : undefined}
             className="flex-1 min-w-0 py-4 bg-transparent text-[15px] text-ink placeholder:text-faint focus:outline-none" />
           {isFetching && <span className="text-[12px] text-faint">Searching…</span>}
-          <button onClick={onClose} aria-label="Close search" className="p-1 text-muted hover:text-ink"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close search" className="p-1 max-sm:p-3 max-sm:-mr-2 text-muted hover:text-ink"><X className="w-4 h-4" /></button>
         </div>
         <div ref={list} id="search-results" role="listbox" className="max-h-[62vh] overflow-y-auto py-2">
           {debounced.trim().length < 2 ? (

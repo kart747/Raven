@@ -41,7 +41,7 @@ export default function ProfileSheet({ onClose, kicker, title, subtitle, actions
           </div>
           {actions}
           <button ref={closeRef} onClick={onClose} aria-label="Close"
-            className="flex-shrink-0 h-9 w-9 flex items-center justify-center rounded-lg border border-rule bg-surface text-muted hover:text-ink">
+            className="flex-shrink-0 h-9 w-9 max-sm:h-11 max-sm:w-11 flex items-center justify-center rounded-lg border border-rule bg-surface text-muted hover:text-ink">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </header>

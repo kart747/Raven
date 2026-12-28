@@ -34,7 +34,7 @@ export function Segmented({ options, value, onChange, className = '', label }) {
         const on = id === value;
         return (
           <button key={String(id)} type="button" aria-pressed={on} onClick={() => onChange(id)}
-            className={`px-2.5 py-1 rounded-md text-[12px] whitespace-nowrap transition-colors ${
+            className={`px-2.5 py-1 max-sm:min-h-[36px] rounded-md text-[12px] whitespace-nowrap transition-colors ${
               on ? 'bg-ink text-page font-semibold' : 'text-muted hover:text-ink'}`}>
             {text}
           </button>
@@ -45,10 +45,10 @@ export function Segmented({ options, value, onChange, className = '', label }) {
 }
 
 export const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-rule bg-surface text-[13px] ' +
+  'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 max-sm:min-h-[40px] rounded-lg border border-rule bg-surface text-[13px] ' +
   'text-ink-2 hover:text-ink hover:border-rule-strong disabled:opacity-40 disabled:pointer-events-none transition-colors';
 export const INPUT =
-  'w-full px-3 py-2 rounded-lg border border-rule bg-surface text-[13px] text-ink placeholder:text-faint ' +
+  'w-full px-3 py-2 max-sm:min-h-[40px] rounded-lg border border-rule bg-surface text-[13px] text-ink placeholder:text-faint ' +
   'focus:outline-none focus:border-accent transition-colors';
 
 /** Table styles shared by every data table. */

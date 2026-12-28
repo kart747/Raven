@@ -153,7 +153,7 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
         {loading ? (
           <Skeleton className="absolute inset-0 rounded-xl" />
         ) : geoJsonData ? (
-          <MapContainer center={[22.5937, 78.9629]} zoom={4} zoomSnap={0.25} scrollWheelZoom={false} zoomControl={false}
+          <MapContainer center={[22.5937, 78.9629]} zoom={4} zoomSnap={0.25} dragging={!L.Browser.mobile} scrollWheelZoom={false} zoomControl={false}
             attributionControl={false} className="w-full h-full" style={{ background: 'transparent' }}>
             <FitToData data={geoJsonData} />
             <GeoJSON
