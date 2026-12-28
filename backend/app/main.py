@@ -118,6 +118,23 @@ def _warm_cache():
                 (read_parliament_latest, {}), (read_data_quality, {}), (read_rs_question_stats, {"lok_sabha": None})])
 
 
+def _warm_live():
+    """Every minute: regroup the news after new headlines, and read what the front page and Live tab show. Otherwise
+    a visitor pays for that, and on a small server also waits for the database's memory to come back from swap."""
+    try:
+        with SessionLocal() as db:
+            for hours in (12, 24):
+                read_live_stories(hours=hours, limit=30, min_outlets=2, language=None, topic=None, db=db)
+            read_live_stories(hours=168, limit=5, min_outlets=2, language=None, topic="parliament", db=db)
+            read_live_unrest(hours=24, limit=8, db=db)
+            read_live_trending(hours=24, per_kind=8, people_limit=15, db=db)
+            read_live_states(hours=24, db=db)
+            read_live_sources(db=db)
+            _live_dicts(db, _live_query(db).order_by(desc(models.LiveItem.published_at)).limit(100).all())
+    except Exception:
+        logger.exception("Could not refresh the live figures")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     keep_in_ram()
@@ -140,7 +157,8 @@ async def lifespan(app: FastAPI):
                           max_instances=1, coalesce=True)
     if cache.DEFAULT_SECONDS > 0:
         scheduler.add_job(_warm_cache, "interval", hours=1, id="warm_cache_job", max_instances=1, coalesce=True)
-        threading.Thread(target=_warm_cache, daemon=True).start()
+        scheduler.add_job(_warm_live, "interval", minutes=1, id="warm_live_job", max_instances=1, coalesce=True)
+        threading.Thread(target=lambda: (_warm_live(), _warm_cache()), daemon=True).start()
     scheduler.start()
     yield
     scheduler.shutdown()

@@ -1209,3 +1209,15 @@ def test_locking_memory_is_optional_and_never_stops_the_api(monkeypatch):
     monkeypatch.setenv("RAVEN_LOCK_MEMORY", "1")
     monkeypatch.setattr(memory.ctypes, "CDLL", lambda *a, **k: Refuses())
     assert memory.keep_in_ram() is False
+
+
+def test_live_figures_can_be_refreshed_ahead_of_visitors(tmp_path, monkeypatch, caplog):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import main
+    from app.database import Base
+    engine = create_engine(f"sqlite:///{tmp_path / 'live.db'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(main, "SessionLocal", sessionmaker(bind=engine))
+    main._warm_live()
+    assert "Could not refresh" not in caplog.text
