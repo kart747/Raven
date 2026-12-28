@@ -235,7 +235,6 @@ export default function App() {
             </li>
             <li><button onClick={() => setHash({ tab: 'about' })} className="hover:text-ink hover:underline">{t('footer.aboutPage')}</button></li>
             <li><a href={GITHUB} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.code')}</a></li>
-            <li><a href="https://github.com/kart747/Raven/releases" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.releases')}</a></li>
             <li><a href={`${API_BASE}/docs`} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">{t('footer.api')}</a></li>
           </ul>
         </div>

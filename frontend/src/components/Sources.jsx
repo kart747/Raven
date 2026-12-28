@@ -172,10 +172,7 @@ export default function Sources() {
         </Panel>
         <Panel>
           <PanelHeader size="md" title="Crawling and storage"
-            description="Bulk datasets are stored locally so public portals aren't hit repeatedly. Raven honours robots.txt and deliberate blocks: it does not crawl sites that disallow it or work around access restrictions. Data releases are open CSV files and leave out MyNeta/ADR affidavit data." />
-          <a href={`${GITHUB}/releases`} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1 text-[13px] link">
-            Download the data <ExternalLink className="w-3 h-3" aria-hidden="true" />
-          </a>
+            description="Bulk datasets are stored locally so public portals aren't hit repeatedly. Raven honours robots.txt and deliberate blocks: it does not crawl sites that disallow it or work around access restrictions." />
         </Panel>
       </div>
     </div>

@@ -299,15 +299,6 @@ def read_donations_stats(
 
 
 # --- Candidates ---
-CANDIDATE_CSV_COLUMNS = [
-    ("Candidate ID", "id"), ("Candidate Name", "name"), ("Party ID", "party_id"),
-    ("Party Name", "party_name"), ("State", "state"), ("Constituency", "constituency"),
-    ("Election", "election"), ("House", "house"), ("Won", "is_winner"), ("Total Assets (INR)", "assets"), ("Liabilities (INR)", "liabilities"),
-    ("Criminal Cases Declared", "criminal_cases"), ("Education", "education"),
-    ("Source Name", "source_name"), ("Source URL", "source_url"),
-]
-
-
 @app.get("/api/v1/candidates")
 def read_candidates(
     state: Optional[str] = Query(None, description="Filter by candidate state"),
@@ -320,15 +311,11 @@ def read_candidates(
     election_prefix: Optional[str] = Query(None, description="e.g. 'Lok Sabha by-election'"),
     limit: int = Query(100, ge=1, le=MAX_PAGE),
     offset: int = Query(0, ge=0),
-    export_csv: bool = Query(False, description="Export as CSV"),
     db: Session = Depends(get_db)
 ):
-    """Candidate affidavit dossiers with filtering, sorting, and CSV export."""
+    """Candidate affidavit dossiers with filtering and sorting. No file export: the data is MyNeta/ADR's (see app/export_release.py)."""
     filters = dict(state=state, party_id=party_id, search=search, sort_by=sort_by,
                    house=house, election=election, winners_only=winners_only, election_prefix=election_prefix)
-    if export_csv:
-        results, _ = crud.get_candidates(db, **filters, limit=MAX_EXPORT_ROWS, offset=0)
-        return csv_response(results, CANDIDATE_CSV_COLUMNS, "raven_candidates.csv")
     results, total = crud.get_candidates(db, **filters, limit=limit, offset=offset)
     return paged(results, total, limit, offset)
 

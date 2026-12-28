@@ -1187,3 +1187,12 @@ def test_release_workflow_is_manual_and_never_collects_from_myneta():
     assert "workflow_dispatch" in workflow
     for banned in ("schedule:", "cron:", "ingest-all", "ingest-candidates", "ingest-assemblies", "ingest-asset-growth"):
         assert banned not in workflow
+
+
+def test_no_endpoint_offers_myneta_data_as_a_file():
+    from app.main import app
+    exports = {path for path, ops in app.openapi()["paths"].items()
+               for p in ops.get("get", {}).get("parameters", []) if p["name"] == "export_csv"}
+    # bonds, NGOs and Parliament only: a new export must be checked against its source's terms first
+    assert exports == {"/api/v1/donations", "/api/v1/ngo-donations", "/api/v1/mp-activity", "/api/v1/questions",
+                       "/api/v1/rajya-sabha/questions", "/api/v1/parliament/bills"}

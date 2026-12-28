@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, Search } from 'lucide-react';
-import { apiUrl } from '../api';
+import { ExternalLink, Search } from 'lucide-react';
 import { formatInr } from '../lib/format';
 import { useCandidateParties, useCandidates, useDebounced, useElections } from '../lib/queries';
 import { STATES } from '../lib/states';
 import Pagination from './ui/Pagination';
 import SourceNote from './ui/SourceNote';
-import { BUTTON, ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
+import { ErrorNote, INPUT, Panel, PanelHeader, Segmented, SkeletonRows, TABLE, TABLE_WRAP, TD, TH } from './ui/Panel';
 
 const LIMIT = 25;
 const VIEWS = [
@@ -51,10 +50,7 @@ export default function CandidatesTable({ initialFilterState, onOpenCandidate })
         description={<>
           Assets, liabilities, education and pending criminal cases as each candidate declared them in their nomination
           papers, compiled by ADR on MyNeta. Cases are declared by the candidate and are not convictions.
-        </>}
-        actions={<button onClick={() => window.open(apiUrl('/api/v1/candidates', { ...filters, export_csv: true }))} className={BUTTON}>
-          <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download CSV
-        </button>} />
+        </>} />
 
       <div className="flex flex-wrap items-center gap-2">
         <Segmented label="Which candidates" value={view} onChange={(id) => { setView(id); setOffset(0); }} options={VIEWS.map((v) => [v.id, v.label])} />
