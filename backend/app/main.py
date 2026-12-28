@@ -115,7 +115,8 @@ def _warm_cache():
     """The slowest first-page figures: at start-up, then hourly, so no visitor waits for whole-table scans."""
     cache.warm([(read_insights, {"lang": "en"}), (read_question_stats, {"lok_sabha": None}),
                 (read_question_stats, {"lok_sabha": 18}), (read_ngos_stats, {}), (read_coverage, {}),
-                (read_parliament_latest, {}), (read_data_quality, {}), (read_rs_question_stats, {"lok_sabha": None})])
+                (read_parliament_latest, {}), (read_data_quality, {}),
+                (read_asset_growth, {"sort": "increase", "election": "Lok Sabha 2024", "result": None, "limit": 25}), (read_rs_question_stats, {"lok_sabha": None})])
 
 
 def _warm_live():
@@ -1083,6 +1084,7 @@ def read_asset_growth_elections(db: Session = Depends(get_db)):
 
 
 @app.get("/api/v1/asset-growth")
+@cached()
 def read_asset_growth(
     sort: str = Query("increase", pattern="^(increase|pct|assets|decrease)$"),
     election: str = Query("Lok Sabha 2024"),
@@ -1092,7 +1094,9 @@ def read_asset_growth(
 ):
     """MyNeta's comparison of declared assets in 2019 and 2024 affidavits, joined to 2024 candidate records."""
     C = models.Candidate
-    cands = {_myneta_id(c.source_url): c for c in db.query(C).filter(C.election == election)}
+    # Only the columns used below, as plain rows: whole Candidate objects for 8,000 people are slow to build
+    cands = {_myneta_id(c.source_url): c for c in
+             db.query(C.source_url, C.party_id, C.state, C.constituency, C.is_winner).filter(C.election == election)}
     party_names = dict(db.query(models.Party.id, models.Party.name))
     rows = []
     comparisons = db.query(models.AssetComparison).filter(models.AssetComparison.election == election).all()
