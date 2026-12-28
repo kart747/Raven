@@ -1,11 +1,12 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
+import lazyPage from '../lib/lazyPage';
 import { useCandidateStateSummary, useNgoStateTotals } from '../lib/queries';
 import IndiaMap from './IndiaMap';
 import BondFlows from './dashboard/BondFlows';
 import KeyFacts from './dashboard/KeyFacts';
 
-const SeatMap = lazy(() => import('./SeatMap'));
-const LivePanel = lazy(() => import('./live/LivePanel'));
+const SeatMap = lazyPage(() => import('./SeatMap'));
+const LivePanel = lazyPage(() => import('./live/LivePanel'));
 
 /** One widget for an <iframe> on another site (#embed=<id>), with a credit line; links open the full site. */
 export default function Embed({ id }) {

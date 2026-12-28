@@ -1,5 +1,6 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import { useT } from '../lib/i18n';
+import lazyPage from '../lib/lazyPage';
 import { useCandidateStateSummary, useNgoStateTotals } from '../lib/queries';
 import IndiaMap from './IndiaMap';
 import FindRepresentative from './dashboard/FindRepresentative';
@@ -10,7 +11,7 @@ import StateDossier from './dashboard/StateDossier';
 import TodayDesk, { LiveStatus } from './dashboard/TodayDesk';
 import UnrestDesk from './dashboard/UnrestDesk';
 
-const SeatMap = lazy(() => import('./SeatMap'));
+const SeatMap = lazyPage(() => import('./SeatMap'));
 
 const today = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 

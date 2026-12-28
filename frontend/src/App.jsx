@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Moon, Search, Sun, WifiOff } from 'lucide-react';
 import useHashParams from './lib/useHashParams';
+import lazyPage from './lib/lazyPage';
 import { LANGS, LangContext, translate } from './lib/i18n';
 import { useApiStatus } from './lib/queries';
 import { useTheme } from './lib/theme';
@@ -10,26 +11,26 @@ import Disclaimer, { EmailLink } from './components/ui/Disclaimer';
 import { GITHUB, GITHUB_CORRECTION_URL } from './lib/contact';
 
 // Tabs and profile windows load on demand to keep the first page light
-const Overview = lazy(() => import('./components/Overview'));
-const Embed = lazy(() => import('./components/Embed'));
-const ElectoralBonds = lazy(() => import('./components/ElectoralBonds'));
-const CandidatesTable = lazy(() => import('./components/CandidatesTable'));
-const NgosTracker = lazy(() => import('./components/NgosTracker'));
-const LegislativeTracker = lazy(() => import('./components/LegislativeTracker'));
-const Sources = lazy(() => import('./components/Sources'));
-const About = lazy(() => import('./components/About'));
-const BriefViewer = lazy(() => import('./components/BriefViewer'));
-const DonorProfile = lazy(() => import('./components/DonorProfile'));
-const PartyProfile = lazy(() => import('./components/PartyProfile'));
-const MpProfile = lazy(() => import('./components/MpProfile'));
-const RajyaSabhaProfile = lazy(() => import('./components/RajyaSabhaProfile'));
-const RajyaSabhaMembers = lazy(() => import('./components/RajyaSabhaMembers'));
-const NgoDetailModal = lazy(() => import('./components/ngos/NgoDetailModal'));
-const SearchPalette = lazy(() => import('./components/SearchPalette'));
-const PartyScoreboard = lazy(() => import('./components/PartyScoreboard'));
-const AssetGrowth = lazy(() => import('./components/AssetGrowth'));
-const CandidateProfile = lazy(() => import('./components/CandidateProfile'));
-const LivePanel = lazy(() => import('./components/live/LivePanel'));
+const Overview = lazyPage(() => import('./components/Overview'));
+const Embed = lazyPage(() => import('./components/Embed'));
+const ElectoralBonds = lazyPage(() => import('./components/ElectoralBonds'));
+const CandidatesTable = lazyPage(() => import('./components/CandidatesTable'));
+const NgosTracker = lazyPage(() => import('./components/NgosTracker'));
+const LegislativeTracker = lazyPage(() => import('./components/LegislativeTracker'));
+const Sources = lazyPage(() => import('./components/Sources'));
+const About = lazyPage(() => import('./components/About'));
+const BriefViewer = lazyPage(() => import('./components/BriefViewer'));
+const DonorProfile = lazyPage(() => import('./components/DonorProfile'));
+const PartyProfile = lazyPage(() => import('./components/PartyProfile'));
+const MpProfile = lazyPage(() => import('./components/MpProfile'));
+const RajyaSabhaProfile = lazyPage(() => import('./components/RajyaSabhaProfile'));
+const RajyaSabhaMembers = lazyPage(() => import('./components/RajyaSabhaMembers'));
+const NgoDetailModal = lazyPage(() => import('./components/ngos/NgoDetailModal'));
+const SearchPalette = lazyPage(() => import('./components/SearchPalette'));
+const PartyScoreboard = lazyPage(() => import('./components/PartyScoreboard'));
+const AssetGrowth = lazyPage(() => import('./components/AssetGrowth'));
+const CandidateProfile = lazyPage(() => import('./components/CandidateProfile'));
+const LivePanel = lazyPage(() => import('./components/live/LivePanel'));
 
 const EMBED_IDS = ['flows', 'facts', 'map', 'seats', 'live'];   // widgets for <iframe>s at #embed=<id>
 

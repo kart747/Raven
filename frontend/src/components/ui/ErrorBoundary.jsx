@@ -21,6 +21,11 @@ export default class ErrorBoundary extends Component {
     if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
   }
 
+  retry = () => {
+    if (this.state.error?.needsReload) window.location.reload();
+    else this.setState({ error: null });
+  };
+
   render() {
     if (!this.state.error) return this.props.children;
     return (
@@ -34,7 +39,7 @@ export default class ErrorBoundary extends Component {
           with a link to this page.
         </p>
         <div className="flex gap-4 text-[13px]">
-          <button onClick={() => this.setState({ error: null })} className="link">Try again</button>
+          <button onClick={this.retry} className="link">Try again</button>
           <a href="https://github.com/kart747/Raven/issues/new" target="_blank" rel="noopener noreferrer" className="link">Report the problem</a>
         </div>
       </div>
