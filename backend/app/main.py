@@ -112,11 +112,19 @@ def _refresh_legislative():
 
 
 def _warm_cache():
-    """The slowest first-page figures: at start-up, then hourly, so no visitor waits for whole-table scans."""
-    cache.warm([(read_insights, {"lang": "en"}), (read_question_stats, {"lok_sabha": None}),
-                (read_question_stats, {"lok_sabha": 18}), (read_ngos_stats, {}), (read_coverage, {}),
-                (read_parliament_latest, {}), (read_data_quality, {}),
-                (read_asset_growth, {"sort": "increase", "election": "Lok Sabha 2024", "result": None, "limit": 25}), (read_rs_question_stats, {"lok_sabha": None})])
+    """Every whole-table figure the pages open with: at start-up, then hourly, so no visitor waits for the scans.
+    The front page's come first. Arguments must match what the UI asks for (frontend/src/lib/queries.js)."""
+    cache.warm([
+        (read_donations_stats, {"year": None}), (read_ngo_state_totals, {}), (read_lok_sabha_seats, {}),
+        (read_candidate_state_summary, {"house": "Lok Sabha"}), (read_candidate_state_summary, {"house": "Vidhan Sabha"}),
+        (read_ngos_stats, {}), (read_insights, {"lang": "en"}), (read_coverage, {}),
+        (read_question_stats, {"lok_sabha": None}), (read_question_stats, {"lok_sabha": 18}),
+        (read_party_scoreboard, {"min_seats": 1}), (read_bond_flows, {"top": 15}),
+        (read_candidate_elections, {}), (read_asset_growth_elections, {}),
+        (read_asset_growth, {"sort": "increase", "election": "Lok Sabha 2024", "result": None, "limit": 25}),
+        (read_parliament_latest, {}), (read_mp_activity_stats, {}), (read_question_ministries, {}),
+        (read_rs_question_stats, {"lok_sabha": None}), (read_rs_question_ministries, {}), (read_data_quality, {}),
+    ])
 
 
 def _warm_live():

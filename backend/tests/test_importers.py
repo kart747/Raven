@@ -1221,3 +1221,15 @@ def test_live_figures_can_be_refreshed_ahead_of_visitors(tmp_path, monkeypatch, 
     monkeypatch.setattr(main, "SessionLocal", sessionmaker(bind=engine))
     main._warm_live()
     assert "Could not refresh" not in caplog.text
+
+
+def test_prepared_figures_are_the_ones_visitors_are_served(monkeypatch):
+    """Each prepared call must be stored under the key a request without extra filters looks up."""
+    import inspect
+    from app import cache, main
+    calls = []
+    monkeypatch.setattr(cache, "warm", calls.extend)
+    main._warm_cache()
+    for endpoint, kwargs in calls:
+        assert set(kwargs) == set(inspect.signature(endpoint).parameters) - {"db"}, endpoint.__name__
+        assert hasattr(endpoint, "refresh"), endpoint.__name__   # is @cached
