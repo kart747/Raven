@@ -1143,3 +1143,47 @@ def test_cache_returns_the_last_value_while_refreshing_in_the_background(monkeyp
     cache.warm([(figure, {})])                          # recomputed even though the value is still fresh
     assert figure() == 4
     cache.clear()
+
+
+def test_release_leaves_out_everything_from_myneta(tmp_path, monkeypatch):
+    import gzip
+    import json
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from app import export_release, models
+    from app.database import Base
+
+    assert not {"candidates", "asset_comparisons"} & set(export_release.PUBLISHED)
+    assert not [t for t, source in export_release.PUBLISHED.items() if "myneta" in source.lower() or "adr" in source.lower()]
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'release.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([models.Party(id="BJP", name="Bharatiya Janata Party"),
+                    models.Party(id="BONDS ONLY", name="Named in the bond disclosure"),
+                    models.Party(id="MYNETA ONLY", name="Label seen only on MyNeta"),
+                    models.Donor(id=1, name="A PURCHASER", industry="Unknown")])
+        db.flush()
+        db.add(models.Donation(donor_id=1, party_id="BONDS ONLY", amount=1.0, year=2019, funding_type="Electoral Bond",
+                               source_name="SBI", source_url="https://example.org"))
+        db.commit()
+    monkeypatch.setattr(export_release, "engine", engine)
+    monkeypatch.setattr(export_release, "ensure_schema", lambda: None)
+    out = tmp_path / "out"
+    export_release.run_export(str(out))
+
+    assert not (out / "candidates.csv.gz").exists() and not (out / "asset_comparisons.csv.gz").exists()
+    with gzip.open(out / "parties.csv.gz", "rt", encoding="utf-8", newline="") as f:
+        assert {r["id"] for r in csv.DictReader(f)} == {"BJP", "BONDS ONLY"}
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert {f["table"]: f["rows"] for f in manifest["files"]}["parties"] == 2
+
+
+def test_release_workflow_is_manual_and_never_collects_from_myneta():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, ".github", "workflows", "data-release.yml"), encoding="utf-8") as f:
+        workflow = f.read()
+    assert "workflow_dispatch" in workflow
+    for banned in ("schedule:", "cron:", "ingest-all", "ingest-candidates", "ingest-assemblies", "ingest-asset-growth"):
+        assert banned not in workflow

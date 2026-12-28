@@ -11,7 +11,7 @@ import gzip
 import json
 import os
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 
 
 def rows(release: str, table: str):
@@ -44,17 +44,7 @@ def main(release: str) -> None:
         top = max((v, k[1]) for k, v in by_pair.items() if k[0] == pid and donors[k[1]] != "UNKNOWN DONOR")
         print(f"  {parties.get(pid, pid):<35} {crore(amount):>12}   largest identified purchaser: {donors[top[1]]}")
 
-    # 2. Share of 2024 MPs who declared pending criminal cases, by party
-    mps = [c for c in rows(release, "candidates") if c["election"] == "Lok Sabha 2024" and c["is_winner"] in ("1", "True", "true")]
-    with_cases = defaultdict(lambda: [0, 0])
-    for c in mps:
-        with_cases[c["party_id"]][1] += 1
-        with_cases[c["party_id"]][0] += int(c["criminal_cases"]) > 0
-    print(f"\nLok Sabha 2024 winners: {len(mps)}  (cases are pending cases declared in affidavits, not convictions)")
-    for pid, (k, n) in sorted(with_cases.items(), key=lambda x: -x[1][1])[:6]:
-        print(f"  {parties.get(pid, pid):<35} {k:>3} of {n:<3} declared cases ({100 * k / n:.0f}%)")
-
-    # 3. Which ministries did the 18th Lok Sabha ask about most?
+    # 2. Which ministries did the 18th Lok Sabha ask about most?
     ministries = Counter(q["ministry"] for q in rows(release, "parliament_questions") if q["lok_sabha"] == "18")
     if ministries:
         print("\nMost-questioned ministries, 18th Lok Sabha")

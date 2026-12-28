@@ -1,10 +1,9 @@
 name: Data release
 
-# Rebuilds the database from every public source and publishes it as a GitHub Release
+# Run by hand only. Rebuilds the database from its public sources, except MyNeta / ADR (their terms need written
+# consent for automated collection, so their data is neither collected nor published here), and publishes it as a GitHub Release
 # (gzipped CSV per table + manifest.json with row counts, checksums and sources).
 on:
-  schedule:
-    - cron: "0 3 1 * *"   # 03:00 UTC on the 1st of each month
   workflow_dispatch:
 
 permissions:
@@ -37,18 +36,15 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
 
-      # MyNeta pages for past elections never change, so they are fetched once and reused
-      - name: Restore MyNeta page cache
-        uses: actions/cache@v4
-        with:
-          path: backend/data_cache
-          key: myneta-${{ github.run_id }}
-          restore-keys: myneta-
-
       - name: Build database from sources
         env:
           GROQ_API_KEY: ""
-        run: python -m app.cli ingest-all
+        run: |
+          for step in seed ingest-bonds ingest-fcra ingest-legislative ingest-member-terms \
+                      ingest-rajya-sabha ingest-questions ingest-parliament ingest-events; do
+            echo "=== $step ==="
+            python -m app.cli "$step"
+          done
 
       - name: Previous release manifest (for the change report)
         working-directory: .

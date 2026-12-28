@@ -71,9 +71,9 @@ Each item is one importer in `backend/app/` plus tests. See [CONTRIBUTING.md](CO
 
 - ✅ **Search across datasets** (press `/`). Next: full-text ranking with Postgres FTS or Meilisearch.
 - **Public read-only API** with keys and rate limits, plus documented, versioned endpoints.
-- ✅ **Open data releases:** `export-release` writes CSV + manifest with checksums, published monthly by the
-  `Data release` GitHub Action. Next: Parquet.
-- ✅ **Automated refresh:** the `Data release` workflow rebuilds everything from source monthly, and each release
+- ✅ **Open data releases:** `export-release` writes CSV + manifest with checksums, published by the manually run
+  `Data release` GitHub Action. MyNeta/ADR data is left out. Next: Parquet.
+- ✅ **Automated refresh:** the `Data release` workflow rebuilds the published tables from source when run by hand, and each release
   lists per-table changes since the previous one.
 - **Source archiving:** every source document snapshotted (Wayback Machine or our own store) so citations
   survive link rot.

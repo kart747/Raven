@@ -53,7 +53,7 @@ back to the original source on every record.
 | **Party profiles** | For each party: bonds received by year and top purchasers, MPs won in 2024, MLAs elected by state, share of candidates declaring cases, and MP attendance. |
 | **Search everything** | Press `/` to search purchasers (including raw SBI spellings), candidates, MLAs, NGOs, MPs and questions at once. |
 | **Shareable links & embeds** | The URL records the open tab, state, purchaser, party, MP or NGO. The flows chart, Key facts and map have an **Embed** button that copies an `<iframe>` for articles. |
-| **Open data releases** | Every month a GitHub Action rebuilds the database from source and publishes each table as gzipped CSV with a manifest of row counts, checksums and sources ([Releases](https://github.com/kart747/Raven/releases)). Locally: `python -m app.cli export-release`. |
+| **Open data releases** | A manually run GitHub Action rebuilds the database from source and publishes its tables as gzipped CSV with a manifest of row counts, checksums and sources ([Releases](https://github.com/kart747/Raven/releases)). MyNeta/ADR affidavit data is not included. Locally: `python -m app.cli export-release`. |
 | **Data quality** | Live report of match rates, gaps and last-loaded times for every dataset. |
 
 ## Data sources
@@ -225,13 +225,17 @@ See [ROADMAP.md](ROADMAP.md) for the plan and the datasets that need contributor
 
 ## Using the data
 
-Monthly releases (gzipped CSV per table + `manifest.json`) are on the
+Data releases (gzipped CSV per table + `manifest.json`), when published, are on the
 [Releases](https://github.com/kart747/Raven/releases) page. [`examples/quickstart.py`](examples/quickstart.py)
 answers a few questions from a release using only the Python standard library:
 
 ```bash
 python examples/quickstart.py path/to/raven-YYYY-MM-DD
 ```
+
+Releases leave out everything collected from MyNeta/ADR (candidate affidavits, asset comparisons and party labels
+found only there), because their terms need written consent for automated collection. See
+[myneta.info](https://myneta.info/) for that data.
 
 ## Development
 

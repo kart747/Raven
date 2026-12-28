@@ -1,9 +1,12 @@
 """
-Open data release: every table as gzipped CSV plus a manifest (row counts, SHA-256, sources, licence notes).
+Open data release: tables as gzipped CSV plus a manifest (row counts, SHA-256, sources, licence notes).
 
     python -m app.cli export-release            # -> ../data/releases/raven-YYYY-MM-DD/
 
 Publish with e.g. `gh release create data-YYYY-MM-DD data/releases/raven-YYYY-MM-DD/*`.
+
+Nothing collected from MyNeta / ADR is exported: their terms need written consent for automated collection.
+That leaves out `candidates` and `asset_comparisons`, and the party labels that only MyNeta supplied.
 """
 import csv
 import datetime
@@ -12,22 +15,22 @@ import hashlib
 import json
 import os
 
-from sqlalchemy import inspect
+from sqlalchemy import inspect, or_, select
 
 from .database import engine, ensure_schema
 from .database import Base
-from . import models  # noqa: F401  (register tables)
+from . import models
+from .parties import PARTIES_MASTER
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 # Tables published, with the upstream source and its terms
 PUBLISHED = {
-    "parties": "Raven reference list",
+    "parties": "Raven reference list, plus parties named in the SBI electoral bond disclosure",
     "donors": "SBI electoral bond disclosure to ECI (21 Mar 2024), purchaser names merged by app/entities.py",
     "donor_aliases": "Raw SBI purchaser spellings and the merged name each maps to",
     "donations": "SBI electoral bond disclosure to ECI (21 Mar 2024), matched on bond number",
     "electoral_bonds": "SBI electoral bond disclosure to ECI (21 Mar 2024)",
-    "candidates": "MyNeta / ADR affidavit summaries (Lok Sabha 2024 and latest assembly elections)",
     "ngos": "MHA FCRA annual returns via mkonchady/fcra (MIT); sector inferred from name",
     "ngo_donations": "MHA FCRA annual returns via mkonchady/fcra (MIT)",
     "mp_activity": "Vonter/india-representatives-activity (ODbL-1.0), from sansad.in",
@@ -41,8 +44,15 @@ PUBLISHED = {
     "entity_events": "Curated, source-cited events (data/entity_events.csv)",
     "member_terms": "Vonter/india-representatives-activity (ODbL-1.0): Lok Sabha members, 15th-18th",
     "rajya_sabha_members": "sansad.in Rajya Sabha member list: sitting members (contact details not stored)",
-    "asset_comparisons": "MyNeta / ADR re-contest asset comparison (Lok Sabha 2019 vs 2024 affidavits)",
 }
+
+
+def _rows_to_export(name: str, table):
+    query = table.select().order_by(*table.primary_key.columns)
+    if name == "parties":   # the MyNeta importer adds a party for every label it meets; leave those out
+        in_bonds = select(models.Donation.party_id)
+        query = query.where(or_(table.c.id.in_(list(PARTIES_MASTER)), table.c.id.in_(in_bonds)))
+    return query
 
 
 def _sha256(path: str) -> str:
@@ -87,7 +97,7 @@ def run_export(out_dir: str | None = None, previous_manifest: str | None = None)
             with gzip.open(path, "wt", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
                 writer.writerow([c.name for c in table.columns])
-                for row in conn.execute(table.select().order_by(*table.primary_key.columns)).yield_per(5000):
+                for row in conn.execute(_rows_to_export(name, table)).yield_per(5000):
                     writer.writerow(row)
                     rows += 1
             files.append({"file": os.path.basename(path), "table": name, "rows": rows,
@@ -100,7 +110,7 @@ def run_export(out_dir: str | None = None, previous_manifest: str | None = None)
         "data_terms": "Each table keeps the terms of its upstream source (see 'source'). ODbL-1.0 tables "
                       "require attribution and share-alike for derived databases.",
         "caveats": [
-            "Candidate figures are self-declared; 'criminal_cases' are pending cases declared, not convictions.",
+            "Candidate affidavit data (MyNeta / ADR) is not included; see https://myneta.info/ for it.",
             "NGO registration_status 'Unknown' means not verified, not active.",
             "question_mentions are exact name matches in titles, not evidence of any relationship.",
         ],
