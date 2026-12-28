@@ -1196,3 +1196,16 @@ def test_no_endpoint_offers_myneta_data_as_a_file():
     # bonds, NGOs and Parliament only: a new export must be checked against its source's terms first
     assert exports == {"/api/v1/donations", "/api/v1/ngo-donations", "/api/v1/mp-activity", "/api/v1/questions",
                        "/api/v1/rajya-sabha/questions", "/api/v1/parliament/bills"}
+
+
+def test_locking_memory_is_optional_and_never_stops_the_api(monkeypatch):
+    from app import memory
+    monkeypatch.delenv("RAVEN_LOCK_MEMORY", raising=False)
+    assert memory.keep_in_ram() is False
+
+    class Refuses:
+        def mlockall(self, flags):
+            return -1
+    monkeypatch.setenv("RAVEN_LOCK_MEMORY", "1")
+    monkeypatch.setattr(memory.ctypes, "CDLL", lambda *a, **k: Refuses())
+    assert memory.keep_in_ram() is False

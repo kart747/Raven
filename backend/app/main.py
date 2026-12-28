@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from . import crud, models, schemas
 from .brief_worker import generate_and_save_weekly_brief
 from .cache import cached
+from .memory import keep_in_ram
 from . import cache
 from .database import ensure_schema, get_db, SessionLocal
 from .pib_ingest import PIB_FEEDS, get_cached_pib_releases
@@ -119,6 +120,7 @@ def _warm_cache():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    keep_in_ram()
     seed_db()
     if not _warn_if_empty():
         # Generate in the background so a slow or missing LLM never blocks startup
