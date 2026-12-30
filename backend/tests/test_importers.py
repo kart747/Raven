@@ -1211,6 +1211,24 @@ def test_locking_memory_is_optional_and_never_stops_the_api(monkeypatch):
     assert memory.keep_in_ram() is False
 
 
+def test_scheduled_imports_run_outside_the_api_process(monkeypatch):
+    """An import's peak memory must go back to the server when it ends, so it can't run inside the API."""
+    from app import main
+    calls = []
+
+    class Done:
+        returncode, stderr = 0, ""
+    monkeypatch.setattr(main.subprocess, "run", lambda args, **k: calls.append(args[1:]) or Done())
+    main._refresh_parliament()
+    main._refresh_legislative()
+    assert calls == [["-m", "app.cli", "ingest-parliament"], ["-m", "app.cli", "ingest-legislative"]]
+
+    def broken(*a, **k):
+        raise OSError("no memory")
+    monkeypatch.setattr(main.subprocess, "run", broken)
+    main._refresh_parliament()          # logged, never raised into the scheduler
+
+
 def test_live_figures_can_be_refreshed_ahead_of_visitors(tmp_path, monkeypatch, caplog):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker

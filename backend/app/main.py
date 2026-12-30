@@ -8,6 +8,8 @@ import logging
 import os
 import re
 import secrets
+import subprocess
+import sys
 import threading
 import time
 from collections import defaultdict, deque
@@ -90,25 +92,27 @@ def _search_next_member():
         logger.exception("Member news search failed")
 
 
+def _import_in_own_process(command: str) -> None:
+    """Run a data import as `python -m app.cli <command>`, so the memory it needs is freed when it ends."""
+    try:
+        done = subprocess.run([sys.executable, "-m", "app.cli", command], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.PIPE, text=True, timeout=6 * 3600)
+        if done.returncode == 0:
+            logger.info("%s finished", command)
+        else:
+            logger.error("%s failed: %s", command, (done.stderr or "")[-2000:])
+    except Exception:
+        logger.exception("%s failed", command)
+
+
 def _refresh_parliament():
     """Daily: the latest sessions of both houses from sansad.in (settled sessions are read from the local cache)."""
-    from .import_sansad import run_import
-    try:
-        logger.info("Parliament refresh: %s", run_import())
-    except Exception:
-        logger.exception("Parliament refresh failed")
+    _import_in_own_process("ingest-parliament")
 
 
 def _refresh_legislative():
     """Weekly re-pull of Lok Sabha activity (the source CSVs update after each session)."""
-    from .legislative_ingest import ingest_legislative_data
-    db = SessionLocal()
-    try:
-        logger.info("Legislative refresh: %s", ingest_legislative_data(db, refresh=True))
-    except Exception:
-        logger.exception("Legislative refresh failed")
-    finally:
-        db.close()
+    _import_in_own_process("ingest-legislative")
 
 
 def _warm_cache():
