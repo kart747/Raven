@@ -292,3 +292,21 @@ export const useRsQuestionStats = (lokSabha, { enabled = true } = {}) =>
 
 export const useRsQuestionMinistries = ({ enabled = true } = {}) =>
   useQuery({ queryKey: ['rs-question-ministries'], queryFn: () => apiGet('/api/v1/rajya-sabha/questions/ministries'), enabled });
+
+/**
+ * Map outlines bundled with the site (public/*.geojson). Phones often drop a request, and without the outline there
+ * is no map at all, so try several times. They never change while a page is open, so keep them once loaded.
+ */
+export const useMapShapes = (file) =>
+  useQuery({
+    queryKey: ['map-shapes', file],
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}${file}`);
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText} — ${file}`);
+      return res.json();
+    },
+    retry: 4,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    structuralSharing: false,   // large files: comparing copies is wasted work
+  });

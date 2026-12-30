@@ -3,7 +3,7 @@ import { MapContainer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useT } from '../lib/i18n';
-import { useLiveStates } from '../lib/queries';
+import { useLiveStates, useMapShapes } from '../lib/queries';
 import EmbedButton from './ui/EmbedButton';
 import SourceNote from './ui/SourceNote';
 import { BUTTON, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
@@ -66,30 +66,11 @@ function FitToData({ data }) {
 const SHADES = { high: 'var(--map-3)', mid: 'var(--map-2)', low: 'var(--map-1)', none: 'var(--map-0)' };
 
 export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSummary, ngoTotals, onShowSeats }) {
-  const [geoJsonData, setGeoJsonData] = useState(null);
+  // Boundaries follow the Survey of India map; names already match app/states.py
+  const { data: geoJsonData, isPending: loading, refetch } = useMapShapes('india.geojson');
   const [hoveredState, setHoveredState] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [metricId, setMetricId] = useState('assets');
   const t = useT();
-
-  // Load the bundled India GeoJSON (public/india.geojson)
-  useEffect(() => {
-    setLoading(true);
-    fetch(`${import.meta.env.BASE_URL}india.geojson`)
-      .then((res) => {
-        if (!res.ok) throw new Error('Network response was not ok');
-        return res.json();
-      })
-      .then((data) => {
-        // Boundaries follow the Survey of India map; names already match app/states.py
-        setGeoJsonData(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Failed to load India GeoJSON:', err);
-        setLoading(false);
-      });
-  }, []);
 
   const { data: liveStates } = useLiveStates(24);
   const metrics = buildMetrics({ lsSummary, vsSummary, ngoTotals, news: liveStates?.states });
@@ -164,7 +145,7 @@ export default function IndiaMap({ selectedState, onSelectState, lsSummary, vsSu
             />
           </MapContainer>
         ) : (
-          <ErrorNote className="absolute inset-0">Could not load the map boundaries.</ErrorNote>
+          <ErrorNote onRetry={refetch} className="absolute inset-0">Could not load the map boundaries.</ErrorNote>
         )}
 
         {hoveredState && (

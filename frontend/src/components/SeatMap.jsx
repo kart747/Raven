@@ -3,12 +3,12 @@ import { GeoJSON, MapContainer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { formatCrore, plural } from '../lib/format';
-import { useLokSabhaSeats } from '../lib/queries';
+import { useLokSabhaSeats, useMapShapes } from '../lib/queries';
 import { LangContext } from '../lib/i18n';
 import EmbedButton from './ui/EmbedButton';
 import SourceNote from './ui/SourceNote';
 import { OTHER_PARTY, PARTY_COLOURS, partyColour } from '../lib/parties';
-import { BUTTON, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
+import { BUTTON, ErrorNote, Panel, PanelHeader, Segmented, Skeleton } from './ui/Panel';
 
 const NONE = 'var(--map-0)';
 const RAMP = ['var(--map-1)', 'var(--map-2)', 'var(--map-3)'];
@@ -22,14 +22,6 @@ function FitToData({ data }) {
   return null;
 }
 
-function useGeo(path) {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}${path}`).then((r) => r.json()).then(setData).catch(() => setData(null));
-  }, [path]);
-  return data;
-}
-
 const LAYERS = [
   { id: 'party', label: 'Winning party' },
   { id: 'cases', label: 'Winner declared cases' },
@@ -40,8 +32,11 @@ const LAYERS = [
 /** Lok Sabha 2024 at constituency level. */
 export default function SeatMap({ onOpenMp, onShowStates }) {
   const lang = useContext(LangContext);
-  const seatsGeo = useGeo('india-pc.geojson');
-  const statesGeo = useGeo('india.geojson');
+  const seatShapes = useMapShapes('india-pc.geojson');
+  const stateShapes = useMapShapes('india.geojson');
+  const seatsGeo = seatShapes.data;
+  const statesGeo = stateShapes.data;
+  const retryShapes = () => [seatShapes, stateShapes].forEach((q) => { if (q.isError) q.refetch(); });
   const { data: seats = {} } = useLokSabhaSeats();
   const [layer, setLayer] = useState('party');
   const [hover, setHover] = useState(null);
@@ -110,6 +105,8 @@ export default function SeatMap({ onOpenMp, onShowStates }) {
             {/* Official state boundaries on top, for outline only */}
             <GeoJSON data={statesGeo} interactive={false} style={{ fill: false, color: 'var(--map-hover)', weight: 0.8, opacity: 0.55 }} />
           </MapContainer>
+        ) : seatShapes.isError || stateShapes.isError ? (
+          <ErrorNote onRetry={retryShapes} className="absolute inset-0">Could not load the map boundaries.</ErrorNote>
         ) : (
           <Skeleton className="absolute inset-0 rounded-xl" />
         )}
