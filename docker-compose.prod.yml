@@ -22,15 +22,12 @@ services:
   backend:
     build: ./backend
     env_file: ./backend/.env
-    ulimits:
-      memlock: -1                # lets the API stay in RAM (RAVEN_LOCK_MEMORY below) instead of being swapped out
     environment: &backend_env
       DATABASE_URL: postgresql+psycopg://raven:${POSTGRES_PASSWORD}@db:5432/raven
       ALLOWED_ORIGINS: https://${DOMAIN:?set DOMAIN}
       ENABLE_SCHEDULED_INGEST: "1"
       RATE_LIMIT_PER_MINUTE: "120"
       LIVE_ENABLED: "0"          # the live service below does the polling
-      RAVEN_LOCK_MEMORY: "1"     # read by the API only
     volumes: &backend_volumes
       - ./data:/srv/data
       - ./cvrajeesh_repo:/srv/cvrajeesh_repo:ro

@@ -4,6 +4,8 @@ Keep the API's memory in RAM (Linux, when RAVEN_LOCK_MEMORY=1).
 On a small server the kernel moves a quiet process to swap to make room for file cache, and the next visitor waits
 seconds while it is read back from disk. Locking the pages the API actually uses stops that. The container needs
 `ulimits: memlock: -1`; without it this logs a warning and the API runs as before.
+
+Off by default: locked memory is never given back, so on a 1 GB server it starves Postgres. Use it with 2 GB or more.
 """
 import ctypes
 import logging
